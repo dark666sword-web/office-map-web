@@ -264,6 +264,17 @@ svg.leaflet-zoom-animated{will-change:transform}
   .plan-work{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:8px;font-size:13px}
   .plan-work label{flex-direction:row;align-items:center;gap:4px;margin:0;color:inherit}
   body.viewer .plan-add{display:none!important}
+  .plan-zone{font-size:13px;margin:0 0 4px;color:#1d2330}
+  .stop .eta{flex:none;min-width:44px;text-align:center;font-size:12px;color:#1f6feb;font-weight:700;direction:ltr}
+  .ai-tip{background:#f3efff;border-radius:8px;padding:6px 8px;font-size:12px;margin:6px 0;line-height:1.6}
+  .pitch{font-size:12px;color:#5b21b6;margin-top:3px}
+  .zone-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  .zone-table th{background:#eaeef5;padding:4px 6px;text-align:right}
+  .zone-table td{padding:4px 6px;border-bottom:1px solid #e3e7ee}
+  .aiout{font-size:13px;line-height:1.7;margin-top:8px;white-space:pre-wrap}
+  .aiout h4{margin:8px 0 2px;font-size:13px}
+  .plan-set textarea{padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical}
+  .plan-set select,.plan-set input[type=text],.plan-set input[type=password],.plan-set input[type=time]{padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}
   .card .hint{margin:0 0 8px;padding:6px 8px;background:#fff7e0;border-radius:7px;font-size:12px;color:#7a5b00}
   .vfilter{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 10px}
   .vfilter label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
@@ -370,15 +381,40 @@ svg.leaflet-zoom-animated{will-change:transform}
 
       <section class="tab" id="tab-plan">
         <div class="box">
-          <h2>خطة الزيارات اليومية</h2>
-          <div class="hint">تُقترح المتاجر المستحقة للزيارة حسب تاريخ آخر زيارة ونوع العميل والمشتريات، وتُجمع حسب القرب الجغرافي وتُرتَّب بدءاً من المكتب.</div>
+          <h2>خطة الزيارات اليومية (حسب المنطقة)</h2>
+          <div class="hint">تُجمع المتاجر في مناطق، ويُخصَّص كل يوم لمنطقة رئيسية تتسع زياراتها لمدة الجولة (السفر + الزيارات)، حسب آخر زيارة ونوع العميل والمشتريات.</div>
           <details class="plan-set" id="planSet" style="margin-top:8px">
-            <summary>إعدادات الخطة</summary>
-            <label>عدد الزيارات في اليوم<input type="number" id="plStops" min="1" max="30"></label>
-            <label>عدد أيام الخطة<input type="number" id="plDays" min="1" max="14"></label>
+            <summary>إعدادات الجولة</summary>
+            <label>مدة الجولة اليومية (ساعات)<input type="number" id="plHours" min="1" max="12" step="0.5"></label>
+            <label>مدة زيارة العميل القديم / المشتري (دقيقة)<input type="number" id="plVOld" min="5" max="120"></label>
+            <label>مدة زيارة العميل الجديد (دقيقة)<input type="number" id="plVNew" min="5" max="120"></label>
+            <label>متوسط سرعة التنقل (كم/ساعة)<input type="number" id="plSpeed" min="5" max="80"></label>
+            <label>وقت بدء الجولة<input type="time" id="plStart"></label>
+            <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="plRet"> احتساب العودة إلى المكتب ضمن المدة</label>
+            <label>حجم المنطقة (نصف القطر بالكم)<input type="number" id="plZone" min="0.5" max="10" step="0.5"></label>
             <label>تكرار زيارة العملاء القدامى / المشترين (كل كم يوم)<input type="number" id="plOld" min="1" max="365"></label>
             <label>تكرار زيارة العملاء الجدد / غير المشترين (كل كم يوم)<input type="number" id="plNew" min="1" max="365"></label>
+            <label>عدد أيام الخطة<input type="number" id="plDays" min="1" max="14"></label>
+            <label>أقصى عدد زيارات في اليوم<input type="number" id="plMax" min="1" max="60"></label>
             <div class="plan-work" id="plWork"></div>
+          </details>
+          <details class="plan-set" id="aiBox" style="margin-top:8px">
+            <summary>🤖 مساعد الذكاء الاصطناعي</summary>
+            <div class="hint">يحلّل الخطة والبيانات ويقترح ما يُركَّز عليه في كل زيارة. يُرسَل إلى مزوّد الذكاء الاصطناعي: اسم المتجر ونوعه وتواريخ زياراته ومشترياته وفواتيره (وملاحظاته إن فعّلت ذلك)، دون أرقام الهواتف وأسماء أصحاب المتاجر. المفتاح يُحفظ على هذا الجهاز فقط.</div>
+            <label>المزوّد
+              <select id="aiProv"><option value="gemini">Google Gemini</option><option value="claude">Anthropic Claude</option></select>
+            </label>
+            <label>مفتاح API<input type="password" id="aiKey" autocomplete="off" dir="ltr"></label>
+            <label>اسم النموذج (اتركه فارغاً للافتراضي)<input type="text" id="aiModel" dir="ltr"></label>
+            <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="aiNotes"> إرسال ملاحظات الزيارات إلى المساعد</label>
+            <div class="hint" id="aiHelp"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+              <button class="btn small primary" id="aiRun" type="button">💡 حلّل الخطة</button>
+              <button class="btn small" id="aiClear" type="button">مسح المفتاح</button>
+            </div>
+            <label>اسأل المساعد<textarea id="aiQ" rows="2" placeholder="مثال: أي منطقة أركّز عليها هذا الأسبوع ولماذا؟"></textarea></label>
+            <button class="btn small" id="aiAsk" type="button" style="margin-top:6px">اسأل</button>
+            <div class="aiout" id="aiOut"></div>
           </details>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
             <button class="btn small primary" id="plPdf" type="button">PDF / طباعة</button>
@@ -2371,7 +2407,7 @@ svg.leaflet-zoom-animated{will-change:transform}
     return ['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'][Math.round(b / 45) % 8];
   }
   function ringAreaLabel(p){
-    var d = distKm(p);
+    var d = hav(OFFICE_PT, p);
     if(d < 2) return 'قرب المكتب (أقل من 2 كم)';
     return bearingName(p) + ' المكتب (' + (d < 5 ? '2–5' : d < 10 ? '5–10' : 'أكثر من 10') + ' كم)';
   }
@@ -2500,18 +2536,24 @@ svg.leaflet-zoom-animated{will-change:transform}
   $('repCsv').addEventListener('click', function(){ exportCsv(reportCsv(), 'report-' + repMonth.value + '.csv'); });
   $('repPdf').addEventListener('click', function(){ makePdf('report'); });
 
-  /* ---------- daily visit plan ---------- */
-  var PLAN_KEY = 'office-plan-v1';
+  /* ---------- daily visit plan (by area, time-boxed) ---------- */
+  var PLAN_KEY = 'office-plan-v2';
   var WD_NAMES = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-  var planCfg = {stops:8, days:6, intOld:14, intNew:21, work:[6,0,1,2,3,4]};
-  try{
-    var sv = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null');
-    if(sv){
-      planCfg.stops = clamp(num(sv.stops, 8), 1, 30); planCfg.days = clamp(num(sv.days, 6), 1, 14);
-      planCfg.intOld = clamp(num(sv.intOld, 14), 1, 365); planCfg.intNew = clamp(num(sv.intNew, 21), 1, 365);
-      if(Array.isArray(sv.work)) planCfg.work = sv.work.filter(function(d){ return d >= 0 && d <= 6; });
-    }
-  }catch(e){}
+  var planCfg = {days:6, hours:5, visitOld:15, visitNew:25, speed:25, start:'09:00', ret:false, zoneKm:2, intOld:14, intNew:21, maxStops:25, work:[6,0,1,2,3,4]};
+  function normCfg(sv){
+    sv = sv || {};
+    var c = {};
+    c.days = clamp(num(sv.days, 6), 1, 14); c.hours = clamp(num(sv.hours, 5), 1, 12);
+    c.visitOld = clamp(num(sv.visitOld, 15), 5, 120); c.visitNew = clamp(num(sv.visitNew, 25), 5, 120);
+    c.speed = clamp(num(sv.speed, 25), 5, 80); c.zoneKm = clamp(num(sv.zoneKm, 2), 0.5, 10);
+    c.intOld = clamp(num(sv.intOld, 14), 1, 365); c.intNew = clamp(num(sv.intNew, 21), 1, 365);
+    c.maxStops = clamp(num(sv.maxStops, 25), 1, 60);
+    c.start = /^\d{2}:\d{2}$/.test(String(sv.start || '')) ? sv.start : '09:00';
+    c.ret = !!sv.ret;
+    c.work = Array.isArray(sv.work) ? sv.work.filter(function(d){ return d >= 0 && d <= 6; }) : [6, 0, 1, 2, 3, 4];
+    return c;
+  }
+  try{ var sv0 = JSON.parse(localStorage.getItem(PLAN_KEY) || 'null'); if(sv0) planCfg = normCfg(sv0); }catch(e){}
   function ymd(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dayDiff(a, b){
     var x = a.split('-'), y = b.split('-');
@@ -2524,16 +2566,22 @@ svg.leaflet-zoom-animated{will-change:transform}
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(k)));
   }
   var OFFICE_PT = {lat:OFFICE[0], lng:OFFICE[1]};
+  function fmtClock(m){ m = Math.round(m); var hh = Math.floor(m / 60) % 24, mm = m % 60; return ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2); }
+  function fmtDur(m){ m = Math.round(m); var hh = Math.floor(m / 60), mm = m % 60, parts = []; if(hh) parts.push(hh + ' س'); if(mm || !hh) parts.push(mm + ' د'); return parts.join(' '); }
+
   function pinStats(){
     return state.pins.filter(function(p){ return !p._new; }).map(function(p){
-      var vs = visitsOf(p.id), last = '', lastBuy = p.lastInvoice || '', total = 0;
+      var vs = visitsOf(p.id).slice().sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      var last = '', lastBuy = p.lastInvoice || '', total = 0, purchases = p.purchases || '', notes = p.notes || '';
       vs.forEach(function(v){
         if(v.date && v.date > last) last = v.date;
         if(v.invoice !== null && v.invoice > 0){ total += v.invoice; if(v.date && v.date > lastBuy) lastBuy = v.date; }
         if(v.lastInvoice && v.lastInvoice > lastBuy) lastBuy = v.lastInvoice;
+        if(v.purchases) purchases = v.purchases;
+        if(v.notes) notes = v.notes;
       });
       if(!vs.length && p.invoice !== null && p.invoice > 0) total += p.invoice;
-      return {p:p, last:last, lastBuy:lastBuy, total:total, buyer:(p.type === 'old' || total > 0 || !!lastBuy), visits:vs.length};
+      return {p:p, last:last, lastBuy:lastBuy, total:total, buyer:(p.type === 'old' || total > 0 || !!lastBuy), visits:vs.length, purchases:purchases, notes:notes};
     });
   }
   function evalStat(st, asOf){
@@ -2552,49 +2600,83 @@ svg.leaflet-zoom-animated{will-change:transform}
     tags.push(st.buyer ? 'عميل مشترٍ' : 'عميل جديد');
     return {score:score, tags:tags, due:(!st.last || ratio >= 0.8)};
   }
-  function growCluster(seed, pool, slots){
-    var chosen = [seed], rem = pool.filter(function(c){ return c !== seed; });
-    while(chosen.length < slots && rem.length){
-      var cx = 0, cy = 0;
-      chosen.forEach(function(c){ cx += c.s.p.lat; cy += c.s.p.lng; });
-      var cen = {lat:cx / chosen.length, lng:cy / chosen.length}, bi = 0, bs = -1;
-      rem.forEach(function(c, i){
-        var adj = c.score / (1 + hav(cen, c.s.p) / 3);
-        if(adj > bs){ bs = adj; bi = i; }
-      });
-      chosen.push(rem.splice(bi, 1)[0]);
+
+  /* ----- areas (zones) ----- */
+  function buildZones(stats){
+    var R = planCfg.zoneKm, i, j;
+    stats.forEach(function(s){ s.nb = 0; s.zone = null; });
+    for(i = 0; i < stats.length; i++) for(j = i + 1; j < stats.length; j++){
+      if(hav(stats[i].p, stats[j].p) <= R){ stats[i].nb++; stats[j].nb++; }
     }
-    return chosen;
+    var left = stats.slice().sort(function(a, b){ return b.nb - a.nb; }), zones = [];
+    while(left.length){
+      var seed = left[0], members = left.filter(function(o){ return hav(o.p, seed.p) <= R; });
+      var la = 0, ln = 0;
+      members.forEach(function(o){ la += o.p.lat; ln += o.p.lng; });
+      var z = {id:zones.length, lat:la / members.length, lng:ln / members.length, stats:members};
+      members.forEach(function(o){ o.zone = z; });
+      zones.push(z);
+      left = left.filter(function(o){ return o.zone !== z; });
+    }
+    return zones;
   }
-  function clusterValue(ch){
-    var cx = 0, cy = 0, sum = 0, spread = 0;
-    ch.forEach(function(c){ cx += c.s.p.lat; cy += c.s.p.lng; sum += c.score; });
-    var cen = {lat:cx / ch.length, lng:cy / ch.length};
-    ch.forEach(function(c){ spread += hav(cen, c.s.p); });
-    return sum / (1 + (spread / ch.length) / 4);
+  function zoneLabels(zones){
+    var base = zones.map(function(z){ return areaCache[areaKey(z)] || ringAreaLabel(z); }), cnt = {};
+    base.forEach(function(n){ cnt[n] = (cnt[n] || 0) + 1; });
+    return base.map(function(n, i){ return cnt[n] > 1 ? n + ' (' + bearingName(zones[i]) + ' ' + (Math.round(hav(OFFICE_PT, zones[i]) * 10) / 10) + ' كم)' : n; });
   }
-  function pickDay(cands, slots){
-    if(!cands.length || slots <= 0) return [];
-    var sorted = cands.slice().sort(function(a, b){ return b.score - a.score; }), best = null, bv = -1;
-    sorted.slice(0, 40).forEach(function(seed){
-      var ch = growCluster(seed, sorted, slots), v = clusterValue(ch);
-      if(v > bv){ bv = v; best = ch; }
-    });
+  var zoneGeoToken = 0, zoneTried = {};
+  function nameZones(zones, token, onUpdate){
+    var todo = zones.filter(function(z){ return !areaCache[areaKey(z)] && !zoneTried[areaKey(z)]; }), i = 0, failed = false;
+    function next(){
+      if(token !== zoneGeoToken || failed || i >= todo.length) return Promise.resolve();
+      var z = todo[i++];
+      zoneTried[areaKey(z)] = true;
+      return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=ar&lat=' + z.lat + '&lon=' + z.lng)
+        .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+        .then(function(j){
+          var a = (j && j.address) || {};
+          var name = a.suburb || a.neighbourhood || a.quarter || a.city_district || a.village || a.town || a.city || '';
+          if(name){ areaCache[areaKey(z)] = name; try{ localStorage.setItem(AREA_KEY, JSON.stringify(areaCache)); }catch(e){} onUpdate(); }
+        })
+        .then(function(){ return new Promise(function(r){ setTimeout(r, 1100); }); })
+        .then(next, function(){ failed = true; });
+    }
+    return next();
+  }
+
+  /* ----- time-boxed tours ----- */
+  function travelMin(a, b){ return hav(a, b) * 1.35 / planCfg.speed * 60; }
+  function visitMinOf(st){ return st.buyer ? planCfg.visitOld : planCfg.visitNew; }
+  function tourTime(path){
+    var prev = OFFICE_PT, trav = 0, vis = 0;
+    path.forEach(function(c){ trav += travelMin(prev, c.s.p); vis += visitMinOf(c.s); prev = c.s.p; });
+    if(planCfg.ret && path.length) trav += travelMin(prev, OFFICE_PT);
+    return {travel:trav, visit:vis, total:trav + vis};
+  }
+  function tryInsert(path, c, budget){
+    var best = null;
+    for(var pos = 0; pos <= path.length; pos++){
+      var np = path.slice(0, pos).concat([c], path.slice(pos)), t = tourTime(np);
+      if(t.total <= budget && (!best || t.total < best.t.total)) best = {path:np, t:t};
+    }
     return best;
   }
-  function orderStops(items){
-    var rem = items.slice(), path = [], cur = OFFICE_PT;
-    while(rem.length){
-      var bi = 0, bd = 1e9;
-      rem.forEach(function(c, i){ var d = hav(cur, c.s.p); if(d < bd){ bd = d; bi = i; } });
-      cur = rem.splice(bi, 1)[0].s.p; path.push(items.filter(function(c){ return c.s.p === cur; })[0]);
-    }
+  function fillTour(path, list, budget, spill){
+    list.forEach(function(c){
+      if(path.length >= planCfg.maxStops) return;
+      var r = tryInsert(path, c, budget);
+      if(r){ path = r.path; c.spill = spill; }
+    });
+    return path;
+  }
+  function improve2opt(path){
     var improved = true, guard = 0;
     while(improved && guard++ < 60){
       improved = false;
       for(var i = 0; i < path.length - 1; i++){
         for(var j = i + 1; j < path.length; j++){
-          var a = i === 0 ? OFFICE_PT : path[i - 1].s.p, b = path[i].s.p, c = path[j].s.p, d2 = path[j + 1] ? path[j + 1].s.p : null;
+          var a = i === 0 ? OFFICE_PT : path[i - 1].s.p, b = path[i].s.p, c = path[j].s.p, d2 = path[j + 1] ? path[j + 1].s.p : (planCfg.ret ? OFFICE_PT : null);
           var before = hav(a, b) + (d2 ? hav(c, d2) : 0), after = hav(a, c) + (d2 ? hav(b, d2) : 0);
           if(after + 1e-9 < before){
             path = path.slice(0, i).concat(path.slice(i, j + 1).reverse(), path.slice(j + 1));
@@ -2606,29 +2688,64 @@ svg.leaflet-zoom-animated{will-change:transform}
     return path;
   }
   function planModel(){
-    var stats = pinStats(), used = {}, today = ymd(new Date()), days = [], d = new Date(), guard = 0;
+    var stats = pinStats(), zones = buildZones(stats), labels = zoneLabels(zones);
+    var used = {}, today = ymd(new Date()), days = [], d = new Date(), guard = 0;
     var doneToday = stats.filter(function(s){ return s.last === today; });
+    var startMin = (+planCfg.start.slice(0, 2)) * 60 + (+planCfg.start.slice(3, 5));
+    var zoneInfo = zones.map(function(z, i){
+      var last = '';
+      z.stats.forEach(function(s){ if(s.last > last) last = s.last; });
+      return {name:labels[i], shops:z.stats.length, due:z.stats.filter(function(s){ return evalStat(s, today).due; }).length, last:last, lastDays:last ? dayDiff(last, today) : null};
+    });
     while(days.length < planCfg.days && guard++ < 60){
       if(planCfg.work.indexOf(d.getDay()) !== -1){
-        var date = ymd(d), isToday = (date === today);
-        var slots = planCfg.stops - (isToday ? doneToday.length : 0), cands = [];
+        var date = ymd(d), isToday = (date === today), budget = planCfg.hours * 60;
+        if(isToday) doneToday.forEach(function(s){ budget -= visitMinOf(s); });
+        var cands = [];
         stats.forEach(function(s){
           if(used[s.p.id]) return;
           var e = evalStat(s, date);
           if(e.due) cands.push({s:s, tags:e.tags, score:e.score});
         });
-        var ordered = orderStops(pickDay(cands, slots)), prev = OFFICE_PT, km = 0;
-        var stops = ordered.map(function(c){
-          used[c.s.p.id] = true;
-          var dist = hav(prev, c.s.p); km += dist; prev = c.s.p;
-          return {p:c.s.p, tags:c.tags, dist:dist};
+        var best = null;
+        if(budget > 0) zones.forEach(function(z, zi){
+          var prim = cands.filter(function(c){ return c.s.zone === z; }).sort(function(a, b){ return b.score - a.score; });
+          if(!prim.length) return;
+          var path = fillTour([], prim, budget, false);
+          if(!path.length) return;
+          var value = 0; path.forEach(function(c){ value += c.score; });
+          var v = value / (1 + tourTime(path).travel / 300);
+          if(!best || v > best.v) best = {z:z, zi:zi, v:v, prim:prim, path:path};
         });
-        days.push({date:date, wd:d.getDay(), isToday:isToday, done:isToday ? doneToday.map(function(s){ return s.p; }) : [], stops:stops, km:km});
+        var stops = [], zoneName = '', spillNames = [], trav = 0, vis = 0, km = 0, endClock = startMin;
+        if(best){
+          var path2 = best.path;
+          var others = cands.filter(function(c){ return c.s.zone !== best.z && hav(best.z, c.s.p) <= planCfg.zoneKm * 2.5; })
+            .sort(function(a, b){ return b.score / (1 + hav(best.z, b.s.p) / 3) - a.score / (1 + hav(best.z, a.s.p) / 3); });
+          path2 = fillTour(path2, others, budget, true);
+          path2 = improve2opt(path2);
+          var clock = startMin, prev = OFFICE_PT;
+          stops = path2.map(function(c){
+            used[c.s.p.id] = true;
+            var tm = travelMin(prev, c.s.p), vm = visitMinOf(c.s), dist = hav(prev, c.s.p) * 1.35;
+            clock += tm; var eta = clock; clock += vm;
+            trav += tm; vis += vm; km += dist; prev = c.s.p;
+            var zl = labels[c.s.zone.id];
+            if(c.spill && spillNames.indexOf(zl) === -1) spillNames.push(zl);
+            return {p:c.s.p, st:c.s, tags:c.tags, dist:dist, eta:fmtClock(eta), leave:fmtClock(clock), vis:vm, spill:!!c.spill, zone:zl};
+          });
+          if(planCfg.ret && stops.length){ var back = travelMin(prev, OFFICE_PT); clock += back; trav += back; km += hav(prev, OFFICE_PT) * 1.35; }
+          endClock = clock; zoneName = labels[best.zi];
+        }
+        days.push({date:date, wd:d.getDay(), isToday:isToday, zoneName:zoneName, spillNames:spillNames,
+          done:isToday ? doneToday.map(function(s){ return s.p; }) : [], stops:stops, travelMin:trav, visitMin:vis, totalMin:trav + vis, km:km, end:fmtClock(endClock), start:planCfg.start});
       }
       d.setDate(d.getDate() + 1);
     }
-    return days;
+    return {days:days, zones:zoneInfo, totalPins:stats.length};
   }
+
+  /* ----- map / external navigation ----- */
   function gmapsRouteUrl(pins){
     var dest = pins[pins.length - 1], wps = pins.slice(0, -1).map(function(p){ return p.lat + ',' + p.lng; }).join('|');
     return 'https://www.google.com/maps/dir/?api=1&destination=' + dest.lat + ',' + dest.lng + (wps ? '&waypoints=' + encodeURIComponent(wps) : '') + '&travelmode=driving';
@@ -2650,7 +2767,7 @@ svg.leaflet-zoom-animated{will-change:transform}
     var line = L.polyline(pts.map(function(p){ return [p.lat, p.lng]; }), {color:'#7209b7', weight:4, opacity:.8, dashArray:'6 8'}).addTo(planLayer);
     day.stops.forEach(function(s, i){
       L.marker([s.p.lat, s.p.lng], {icon:L.divIcon({className:'', html:'<div class="stopnum big">' + (i + 1) + '</div>', iconSize:[30, 30], iconAnchor:[15, 15]})})
-        .bindPopup(h('div', {style:'direction:rtl'}, [h('b', {text:(i + 1) + '. ' + (s.p.store || 'متجر')})])).addTo(planLayer);
+        .bindPopup(h('div', {style:'direction:rtl'}, [h('b', {text:(i + 1) + '. ' + (s.p.store || 'متجر')}), h('div', {text:s.eta + ' – ' + s.leave})])).addTo(planLayer);
     });
     routeClearBtn.style.display = 'block';
     map.fitBounds(L.latLngBounds(pts.map(function(p){ return [p.lat, p.lng]; })), {padding:[50, 50]});
@@ -2666,18 +2783,44 @@ svg.leaflet-zoom-animated{will-change:transform}
       })
       .catch(function(){ say('تعذّر حساب المسار الدقيق. المعروض خط تقريبي.'); });
   }
+
+  /* ----- rendering ----- */
+  var aiPlan = null;
   function renderPlan(){
+    var token = ++zoneGeoToken;
+    drawPlan();
+    var stats = pinStats(), zones = buildZones(stats);
+    nameZones(zones, token, function(){ if(token === zoneGeoToken) drawPlan(); });
+  }
+  function drawPlan(){
     var body = $('planBody'); body.replaceChildren();
-    var total = state.pins.filter(function(p){ return !p._new; }).length;
-    if(!total){ body.appendChild(h('div', {class:'empty', text:'لا توجد دبابيس بعد. أضف المتاجر على الخريطة وسجّل زياراتها لتظهر الخطة.'})); return; }
-    var model = planModel(), planned = 0;
-    model.forEach(function(day){ planned += day.stops.length; });
-    body.appendChild(h('div', {class:'rep-note', text:'المتاجر المقترحة في الخطة: ' + planned + ' من أصل ' + total + '. تتحدّث الخطة تلقائياً عند تسجيل أي زيارة.'}));
-    if(!model.length) body.appendChild(h('div', {class:'empty', text:'لا توجد أيام عمل مختارة. فعّل يوماً واحداً على الأقل من إعدادات الخطة.'}));
-    model.forEach(function(day){
+    var model = planModel();
+    if(!model.totalPins){ body.appendChild(h('div', {class:'empty', text:'لا توجد دبابيس بعد. أضف المتاجر على الخريطة وسجّل زياراتها لتظهر الخطة.'})); return; }
+    var planned = 0;
+    model.days.forEach(function(day){ planned += day.stops.length; });
+    body.appendChild(h('div', {class:'rep-note', text:'المتاجر المقترحة في الخطة: ' + planned + ' من أصل ' + model.totalPins + ' · عدد المناطق: ' + model.zones.length + '. تتحدّث الخطة تلقائياً عند تسجيل أي زيارة.'}));
+    var zt = h('details', {class:'plan-set'}, [h('summary', {text:'نظرة على المناطق (' + model.zones.length + ')'}),
+      h('table', {class:'zone-table'}, [
+        h('thead', {}, [h('tr', {}, ['المنطقة', 'متاجر', 'مستحقة', 'آخر زيارة'].map(function(t){ return h('th', {text:t}); }))]),
+        h('tbody', {}, model.zones.slice().sort(function(a, b){ return b.due - a.due; }).map(function(z){
+          return h('tr', {}, [z.name, String(z.shops), String(z.due), z.last ? 'منذ ' + z.lastDays + ' يوماً' : 'لا زيارات'].map(function(t){ return h('td', {text:t}); }));
+        }))
+      ])]);
+    body.appendChild(zt);
+    if(aiPlan && aiPlan.summary) body.appendChild(h('div', {class:'ai-tip', text:'🤖 ' + aiPlan.summary}));
+    if(!model.days.length) body.appendChild(h('div', {class:'empty', text:'لا توجد أيام عمل مختارة. فعّل يوماً واحداً على الأقل من إعدادات الجولة.'}));
+    model.days.forEach(function(day){
       var head = WD_NAMES[day.wd] + ' ' + day.date + (day.isToday ? ' — اليوم' : '');
       var card = h('div', {class:'plan-day' + (day.isToday ? ' today' : '')}, [h('h3', {text:head})]);
-      card.appendChild(h('div', {class:'plan-meta', text:day.stops.length + ' زيارة' + (day.stops.length ? ' · نحو ' + (Math.round(day.km * 1.35 * 10) / 10) + ' كم تقريباً' : '')}));
+      card.dataset.total = String(Math.round(day.totalMin));
+      if(day.stops.length){
+        card.appendChild(h('div', {class:'plan-zone', text:'📍 المنطقة: ' + day.zoneName + (day.spillNames.length ? ' (+ ' + day.spillNames.join('، ') + ')' : '')}));
+        card.appendChild(h('div', {class:'plan-meta', text:day.stops.length + ' زيارة · من ' + day.start + ' إلى ' + day.end + ' (' + fmtDur(day.totalMin) + ': سفر ' + fmtDur(day.travelMin) + ' + زيارات ' + fmtDur(day.visitMin) + ') · نحو ' + (Math.round(day.km * 10) / 10) + ' كم'}));
+      } else {
+        card.appendChild(h('div', {class:'plan-meta', text:'0 زيارة'}));
+      }
+      var ad = aiPlan && aiPlan.days[day.date];
+      if(ad && ad.tip) card.appendChild(h('div', {class:'ai-tip', text:'🤖 ' + ad.tip}));
       if(day.done.length) card.appendChild(h('div', {class:'plan-done', text:'✓ تمت اليوم (' + day.done.length + '): ' + day.done.map(function(p){ return p.store || '-'; }).join(' · ')}));
       if(day.stops.length){
         card.appendChild(h('div', {class:'plan-acts'}, [
@@ -2689,15 +2832,17 @@ svg.leaflet-zoom-animated{will-change:transform}
       }
       day.stops.forEach(function(s, i){
         var p = s.p, digits = (p.phone || '').replace(/[^\d+]/g, '');
-        var sub = [p.owner || ''];
+        var pitch = ad && ad.pitches[p.id];
         card.appendChild(h('div', {class:'stop'}, [
           h('div', {class:'stopnum', text:String(i + 1)}),
           h('div', {class:'stopmain'}, [
             h('b', {text:p.store || '-'}),
-            h('div', {class:'sub'}, [document.createTextNode(sub[0] ? sub[0] + ' · ' : ''), digits ? h('a', {href:'tel:' + digits, text:p.phone}) : document.createTextNode('بدون رقم')]),
-            h('div', {class:'sub', text:areaOf(p) + ' · ' + (Math.round(s.dist * 10) / 10) + ' كم ' + (i === 0 ? 'من المكتب' : 'من المتجر السابق')}),
-            h('div', {class:'why', text:s.tags.join(' · ')})
+            h('div', {class:'sub'}, [document.createTextNode(p.owner ? p.owner + ' · ' : ''), digits ? h('a', {href:'tel:' + digits, text:p.phone}) : document.createTextNode('بدون رقم')]),
+            h('div', {class:'sub', text:s.zone + (s.spill ? ' (منطقة مجاورة)' : '') + ' · ' + (Math.round(s.dist * 10) / 10) + ' كم · زيارة ' + s.vis + ' د'}),
+            h('div', {class:'why', text:s.tags.join(' · ')}),
+            pitch ? h('div', {class:'pitch', text:'🤖 ' + pitch}) : null
           ]),
+          h('div', {class:'eta', text:s.eta}),
           h('div', {class:'stopact'}, [
             h('button', {class:'btn small', type:'button', title:'ملاحة', text:'🧭', onclick:function(){ navTo(p.lat, p.lng); }}),
             h('button', {class:'btn small plan-add', type:'button', text:'＋ زيارة', onclick:function(){ enterVisits(p.id); }})
@@ -2710,42 +2855,183 @@ svg.leaflet-zoom-animated{will-change:transform}
   window.renderPlan = renderPlan;
   function planCsv(){
     var rows = [];
-    planModel().forEach(function(day){
-      day.stops.forEach(function(s, i){ rows.push([day.date, WD_NAMES[day.wd], i + 1, s.p.store, s.p.owner, s.p.phone, areaOf(s.p), s.tags.join(' | '), s.p.lat, s.p.lng]); });
+    planModel().days.forEach(function(day){
+      day.stops.forEach(function(s, i){ rows.push([day.date, WD_NAMES[day.wd], day.zoneName, i + 1, s.eta, s.leave, s.p.store, s.p.owner, s.p.phone, s.tags.join(' | '), s.p.lat, s.p.lng]); });
     });
-    return csvOf(['التاريخ','اليوم','الترتيب','المتجر','صاحب المتجر','الرقم','المنطقة','سبب الاقتراح','خط العرض','خط الطول'], rows);
+    return csvOf(['التاريخ','اليوم','منطقة الجولة','الترتيب','وقت الوصول','وقت المغادرة','المتجر','صاحب المتجر','الرقم','سبب الاقتراح','خط العرض','خط الطول'], rows);
   }
   function planPages(){
     var pages = [];
-    planModel().forEach(function(day){
+    planModel().days.forEach(function(day){
       if(!day.stops.length) return;
-      pages = pages.concat(tablePages('خطة الزيارات - ' + WD_NAMES[day.wd] + ' ' + day.date,
-        [{h:'#',w:.06},{h:'المتجر',w:.24},{h:'الرقم',w:.16},{h:'المنطقة',w:.24},{h:'سبب الزيارة',w:.30}],
-        day.stops.map(function(s, i){ return [String(i + 1), s.p.store, s.p.phone, areaOf(s.p), s.tags.join(' · ')]; })));
+      pages = pages.concat(tablePages('خطة الزيارات - ' + WD_NAMES[day.wd] + ' ' + day.date + ' - المنطقة: ' + day.zoneName,
+        [{h:'#',w:.05},{h:'الوقت',w:.12},{h:'المتجر',w:.22},{h:'الرقم',w:.14},{h:'المنطقة',w:.18},{h:'سبب الزيارة',w:.29}],
+        day.stops.map(function(s, i){ return [String(i + 1), s.eta + '-' + s.leave, s.p.store, s.p.phone, s.zone, s.tags.join(' · ')]; })));
     });
     return pages.length ? pages : tablePages('خطة الزيارات', [{h:'البند',w:1}], []);
   }
+
+  /* ----- settings UI ----- */
   (function planSettingsUi(){
-    var f = {stops:$('plStops'), days:$('plDays'), old:$('plOld'), nw:$('plNew')}, wrap = $('plWork');
-    function sync(){ f.stops.value = planCfg.stops; f.days.value = planCfg.days; f.old.value = planCfg.intOld; f.nw.value = planCfg.intNew; }
+    var f = {hours:$('plHours'), vold:$('plVOld'), vnew:$('plVNew'), speed:$('plSpeed'), start:$('plStart'), ret:$('plRet'), zone:$('plZone'), old:$('plOld'), nw:$('plNew'), days:$('plDays'), max:$('plMax')}, wrap = $('plWork');
+    function sync(){
+      f.hours.value = planCfg.hours; f.vold.value = planCfg.visitOld; f.vnew.value = planCfg.visitNew; f.speed.value = planCfg.speed;
+      f.start.value = planCfg.start; f.ret.checked = planCfg.ret; f.zone.value = planCfg.zoneKm; f.old.value = planCfg.intOld;
+      f.nw.value = planCfg.intNew; f.days.value = planCfg.days; f.max.value = planCfg.maxStops;
+    }
     [6, 0, 1, 2, 3, 4, 5].forEach(function(wd){
       var cb = h('input', {type:'checkbox'}); cb.checked = planCfg.work.indexOf(wd) !== -1;
-      cb.addEventListener('change', function(){ commit(); });
       cb.dataset.wd = wd;
+      cb.addEventListener('change', commit);
       wrap.appendChild(h('label', {}, [cb, document.createTextNode(WD_NAMES[wd])]));
     });
     function commit(){
-      planCfg.stops = clamp(num(f.stops.value, 8), 1, 30); planCfg.days = clamp(num(f.days.value, 6), 1, 14);
-      planCfg.intOld = clamp(num(f.old.value, 14), 1, 365); planCfg.intNew = clamp(num(f.nw.value, 21), 1, 365);
-      planCfg.work = Array.prototype.filter.call(wrap.querySelectorAll('input'), function(c){ return c.checked; }).map(function(c){ return +c.dataset.wd; });
+      planCfg = normCfg({
+        hours:f.hours.value, visitOld:f.vold.value, visitNew:f.vnew.value, speed:f.speed.value, start:f.start.value, ret:f.ret.checked,
+        zoneKm:f.zone.value, intOld:f.old.value, intNew:f.nw.value, days:f.days.value, maxStops:f.max.value,
+        work:Array.prototype.filter.call(wrap.querySelectorAll('input'), function(c){ return c.checked; }).map(function(c){ return +c.dataset.wd; })
+      });
       try{ localStorage.setItem(PLAN_KEY, JSON.stringify(planCfg)); }catch(e){}
       renderPlan();
     }
-    [f.stops, f.days, f.old, f.nw].forEach(function(el){ el.addEventListener('change', commit); });
+    Object.keys(f).forEach(function(k){ f[k].addEventListener('change', commit); });
     sync();
   })();
   $('plCsv').addEventListener('click', function(){ exportCsv(planCsv(), 'visit-plan.csv'); });
   $('plPdf').addEventListener('click', function(){ makePdf('plan'); });
+
+  /* ----- AI assistant ----- */
+  var AI_KEY = 'office-ai-v1', AI_DEFAULT = {gemini:'gemini-3.5-flash-lite', claude:'claude-sonnet-5-5'};
+  var aiCfg = {provider:'gemini', key:'', model:'', notes:true};
+  try{
+    var a0 = JSON.parse(localStorage.getItem(AI_KEY) || 'null');
+    if(a0){ aiCfg.provider = a0.provider === 'claude' ? 'claude' : 'gemini'; aiCfg.key = String(a0.key || ''); aiCfg.model = String(a0.model || ''); aiCfg.notes = a0.notes !== false; }
+  }catch(e){}
+  function aiModel(){ return aiCfg.model || AI_DEFAULT[aiCfg.provider]; }
+  function aiFail(r){
+    return r.text().then(function(t){
+      var m = '';
+      try{ var j = JSON.parse(t); m = (j.error && (j.error.message || j.error)) || ''; if(typeof m === 'object') m = JSON.stringify(m); }catch(e){ m = String(t).slice(0, 200); }
+      throw new Error('خطأ ' + r.status + (m ? ': ' + m : ''));
+    });
+  }
+  function aiCall(system, user, wantJson){
+    if(!aiCfg.key) return Promise.reject(new Error('أدخل مفتاح API أولاً.'));
+    if(aiCfg.provider === 'claude'){
+      return fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{'content-type':'application/json', 'x-api-key':aiCfg.key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:aiModel(), max_tokens:4000, system:system, messages:[{role:'user', content:user}]})
+      }).then(function(r){ return r.ok ? r.json() : aiFail(r); })
+        .then(function(j){ return (j.content || []).map(function(b){ return b.text || ''; }).join(''); });
+    }
+    var gen = {maxOutputTokens:4000, temperature:0.4};
+    if(wantJson) gen.responseMimeType = 'application/json';
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(aiModel()) + ':generateContent', {
+      method:'POST',
+      headers:{'content-type':'application/json', 'x-goog-api-key':aiCfg.key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents:[{role:'user', parts:[{text:user}]}], generationConfig:gen})
+    }).then(function(r){ return r.ok ? r.json() : aiFail(r); })
+      .then(function(j){
+        var c = j.candidates && j.candidates[0];
+        var parts = c && c.content && c.content.parts || [];
+        var t = parts.map(function(p){ return p.text || ''; }).join('');
+        if(!t) throw new Error('لم يُرجع النموذج إجابة.');
+        return t;
+      });
+  }
+  function aiContext(model, withAll){
+    var L = [], today = new Date();
+    L.push('تاريخ اليوم: ' + ymd(today) + ' (' + WD_NAMES[today.getDay()] + ')');
+    L.push('إعدادات الجولة: المدة ' + planCfg.hours + ' ساعات يومياً، زيارة العميل القديم ' + planCfg.visitOld + ' د والجديد ' + planCfg.visitNew + ' د، السرعة ' + planCfg.speed + ' كم/س، البدء ' + planCfg.start + (planCfg.ret ? '، مع احتساب العودة للمكتب' : ''));
+    L.push('مدد التكرار المعتمدة: العملاء القدامى/المشترون كل ' + planCfg.intOld + ' يوماً، الجدد/غير المشترين كل ' + planCfg.intNew + ' يوماً');
+    L.push('');
+    L.push('المناطق (الاسم | عدد المتاجر | المستحق للزيارة | آخر زيارة):');
+    model.zones.forEach(function(z){ L.push('- ' + z.name + ' | ' + z.shops + ' | ' + z.due + ' | ' + (z.last ? 'منذ ' + z.lastDays + ' يوماً' : 'لا زيارات')); });
+    L.push('');
+    L.push('الخطة المقترحة:');
+    model.days.forEach(function(day){
+      if(!day.stops.length) return;
+      L.push('[' + day.date + ' ' + WD_NAMES[day.wd] + '] المنطقة: ' + day.zoneName + (day.spillNames.length ? ' + ' + day.spillNames.join('، ') : '') + ' | ' + day.stops.length + ' زيارة | ' + fmtDur(day.totalMin));
+      day.stops.forEach(function(s, i){
+        var st = s.st;
+        L.push('  ' + (i + 1) + ') id=' + s.p.id + ' | ' + (s.p.store || '-') + ' | ' + (st.buyer ? 'عميل مشترٍ' : 'عميل جديد') + ' | عدد الزيارات السابقة: ' + st.visits +
+          ' | آخر زيارة: ' + (st.last || 'لا يوجد') + ' | مجموع الفواتير: ' + fmtUsd(st.total) + ' | آخر مشتريات: ' + (st.purchases || '-') +
+          (aiCfg.notes && st.notes ? ' | ملاحظات: ' + String(st.notes).slice(0, 150) : '') + ' | سبب الاقتراح: ' + s.tags.join('، '));
+      });
+    });
+    if(withAll){
+      var all = pinStats();
+      if(all.length <= 150){
+        L.push(''); L.push('كل المتاجر (الاسم | نوع | آخر زيارة | مجموع الفواتير):');
+        all.forEach(function(st){ L.push('- ' + (st.p.store || '-') + ' | ' + (st.buyer ? 'مشترٍ' : 'جديد') + ' | ' + (st.last || 'لا زيارات') + ' | ' + fmtUsd(st.total)); });
+      }
+    }
+    return L.join('\n');
+  }
+  var AI_SYS_BASE = 'أنت مساعد مبيعات ميداني خبير يساعد مندوباً يزور متاجر لبيع منتجات. الخطة مبنية على المناطق وبمدة جولة محددة. اعتمد على البيانات المرسلة فقط ولا تخترع أرقاماً أو معلومات غير موجودة. اكتب بالعربية الواضحة وباختصار.';
+  var AI_SYS_JSON = AI_SYS_BASE + ' أعد JSON صالحاً فقط (بدون أي نص خارجه) بالشكل: {"summary":"ملخص الخطة بجملتين","days":[{"date":"YYYY-MM-DD","tip":"نصيحة لهذا اليوم/المنطقة","stops":[{"id":"معرّف المتجر كما في البيانات","pitch":"جملة قصيرة: ما الذي يُركَّز عليه في هذه الزيارة مثل إعادة طلب منتجات اشتراها سابقاً أو تقديم منتج جديد أو متابعة ملاحظة أو استعادة عميل توقف عن الشراء"}]}],"warnings":["تنبيهات عن متاجر أو مناطق مهمة قد تُهمل أو بيانات ناقصة"],"suggestions":["اقتراحات لتحسين الجولات القادمة"]}';
+  function parseAiJson(t){
+    t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    var a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if(a < 0 || b < a) throw new Error('bad json');
+    return JSON.parse(t.slice(a, b + 1));
+  }
+  function aiBusy(on, msg){
+    $('aiRun').disabled = on; $('aiAsk').disabled = on;
+    if(msg !== undefined) $('aiOut').textContent = msg;
+  }
+  function aiList(title, arr){
+    if(!arr || !arr.length) return null;
+    return h('div', {}, [h('h4', {text:title}), h('div', {text:arr.map(function(x){ return '• ' + x; }).join('\n')})]);
+  }
+  function runAiPlan(){
+    aiBusy(true, 'جارٍ تحليل الخطة...');
+    var model = planModel();
+    aiCall(AI_SYS_JSON, aiContext(model, false) + '\n\nحلّل الخطة وأعد JSON فقط.', true).then(function(t){
+      var j;
+      try{ j = parseAiJson(t); }catch(e){ aiBusy(false, t); return; }
+      aiPlan = {summary:String(j.summary || ''), warnings:Array.isArray(j.warnings) ? j.warnings.map(String) : [], suggestions:Array.isArray(j.suggestions) ? j.suggestions.map(String) : [], days:{}};
+      (Array.isArray(j.days) ? j.days : []).forEach(function(d){
+        if(!d || !d.date) return;
+        var e = {tip:String(d.tip || ''), pitches:{}};
+        (Array.isArray(d.stops) ? d.stops : []).forEach(function(x){ if(x && x.id) e.pitches[String(x.id)] = String(x.pitch || ''); });
+        aiPlan.days[String(d.date)] = e;
+      });
+      var out = $('aiOut'); out.replaceChildren();
+      out.appendChild(h('div', {text:aiPlan.summary || 'تم التحليل. تظهر النصائح داخل بطاقات الأيام.'}));
+      [aiList('تنبيهات', aiPlan.warnings), aiList('اقتراحات', aiPlan.suggestions)].forEach(function(n){ if(n) out.appendChild(n); });
+      aiBusy(false); drawPlan();
+    }).catch(function(e){ aiBusy(false, '⚠ ' + (e && e.message || 'تعذّر الاتصال بالمساعد.')); });
+  }
+  function runAiAsk(){
+    var q = $('aiQ').value.trim();
+    if(!q){ $('aiOut').textContent = 'اكتب سؤالك أولاً.'; return; }
+    aiBusy(true, 'جارٍ التفكير...');
+    aiCall(AI_SYS_BASE, aiContext(planModel(), true) + '\n\nالسؤال: ' + q, false)
+      .then(function(t){ aiBusy(false, t); })
+      .catch(function(e){ aiBusy(false, '⚠ ' + (e && e.message || 'تعذّر الاتصال بالمساعد.')); });
+  }
+  (function aiSettingsUi(){
+    var prov = $('aiProv'), key = $('aiKey'), mod = $('aiModel'), notes = $('aiNotes'), help = $('aiHelp');
+    function helpText(){
+      help.textContent = aiCfg.provider === 'claude'
+        ? 'احصل على مفتاح من console.anthropic.com (يحتاج رصيداً). النموذج الافتراضي: ' + AI_DEFAULT.claude + '.'
+        : 'احصل على مفتاح مجاني من aistudio.google.com/apikey . النموذج الافتراضي: ' + AI_DEFAULT.gemini + ' (للجودة الأعلى جرّب gemini-3.8-flash).';
+      mod.placeholder = AI_DEFAULT[aiCfg.provider];
+    }
+    function sync(){ prov.value = aiCfg.provider; key.value = aiCfg.key; mod.value = aiCfg.model; notes.checked = aiCfg.notes; helpText(); }
+    function commit(){
+      aiCfg.provider = prov.value === 'claude' ? 'claude' : 'gemini'; aiCfg.key = key.value.trim(); aiCfg.model = mod.value.trim(); aiCfg.notes = notes.checked;
+      try{ localStorage.setItem(AI_KEY, JSON.stringify(aiCfg)); }catch(e){}
+      helpText();
+    }
+    [prov, key, mod, notes].forEach(function(el){ el.addEventListener('change', commit); });
+    $('aiClear').addEventListener('click', function(){ aiCfg.key = ''; key.value = ''; commit(); $('aiOut').textContent = 'تم مسح المفتاح من هذا الجهاز.'; });
+    $('aiRun').addEventListener('click', function(){ commit(); runAiPlan(); });
+    $('aiAsk').addEventListener('click', function(){ commit(); runAiAsk(); });
+    sync();
+  })();
 
   /* ---------- search + my location ---------- */
   var srchIn = $('srchIn'), srchRes = $('srchRes'), foundMk = null, meLayer = null;
