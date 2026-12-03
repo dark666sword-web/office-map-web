@@ -1156,8 +1156,10 @@ svg.leaflet-zoom-animated{will-change:transform}
     return (Array.isArray(lines) ? lines : []).slice(0,60).map(function(x){
       x = x || {}; var name = String(x.name||'').trim().slice(0,180);
       var qty = Math.max(0, Math.min(100000, num(x.qty, 0)));
+      var unitPrice = cleanMoney(x.unitPrice), lineTotal = cleanMoney(x.lineTotal);
       return {name:name, brand:brandFromProductName(name), qty:qty,
-        unitPrice:cleanMoney(x.unitPrice), lineTotal:cleanMoney(x.lineTotal)};
+        unitPrice:unitPrice, lineTotal:lineTotal,
+        needsReview:!!x.needsReview || !(qty > 0) || unitPrice === null || lineTotal === null};
     }).filter(function(x){ return !!x.name; });
   }
   function productInfo(value){
@@ -2175,17 +2177,49 @@ svg.leaflet-zoom-animated{will-change:transform}
     box.hidden=false;
     var table=document.createElement('table');
     var thead=document.createElement('thead'), hr=document.createElement('tr');
-    ['البراند (أول كلمة)','اسم المنتج الكامل','الكمية','سعر الوحدة','إجمالي الصنف'].forEach(function(label){ var th=document.createElement('th'); th.textContent=label; hr.appendChild(th); });
+    ['البراند (أول كلمة)','اسم المنتج الكامل','الكمية','سعر الوحدة','إجمالي الصنف','الحالة'].forEach(function(label){ var th=document.createElement('th'); th.textContent=label; hr.appendChild(th); });
     thead.appendChild(hr); table.appendChild(thead);
     var body=document.createElement('tbody');
-    rows.forEach(function(item){
+    rows.forEach(function(item,index){
       var tr=document.createElement('tr');
-      [item.brand || brandFromProductName(item.name), item.name, String(item.qty), item.unitPrice===null?'-':fmtUsd(item.unitPrice), item.lineTotal===null?'-':fmtUsd(item.lineTotal)].forEach(function(value,i){
-        var td=document.createElement('td'); td.textContent=value; if(i>=2) td.className='ltr'; tr.appendChild(td);
+      var brandTd=document.createElement('td'); brandTd.textContent=item.brand || brandFromProductName(item.name); tr.appendChild(brandTd);
+      var nameTd=document.createElement('td'), nameInput=document.createElement('input');
+      nameInput.type='text'; nameInput.value=item.name; nameInput.maxLength=180; nameInput.setAttribute('aria-label','اسم المنتج');
+      nameInput.style.cssText='width:100%;min-width:190px;padding:5px;border:1px solid #cfd4dc;border-radius:6px;font:inherit';
+      nameInput.addEventListener('change',function(){
+        var nextName=nameInput.value.trim().slice(0,180); if(!nextName){nameInput.value=item.name;return;}
+        pendingInvoiceLines[index].name=nextName; pendingInvoiceLines=cleanInvoiceLines(pendingInvoiceLines); renderInvoiceBreakdown();
+        VF['vf-purchases'].value=pendingInvoiceLines.map(function(x){return x.name+(x.qty>0?' × '+x.qty:'');}).join('\n');
       });
+      nameTd.appendChild(nameInput); tr.appendChild(nameTd);
+      function numberEditor(value, step, label){
+        var td=document.createElement('td'), input=document.createElement('input');
+        input.type='number'; input.min='0'; input.step=step; input.inputMode='decimal'; input.value=value===null || value===undefined ? '' : String(value);
+        input.setAttribute('aria-label',label + ' ' + item.name); input.style.cssText='width:82px;min-width:72px;padding:5px;border:1px solid #cfd4dc;border-radius:6px;font:inherit;direction:ltr';
+        input.addEventListener('change',function(){
+          var n=input.value.trim()===''?null:Number(input.value);
+          if(n!==null && (!isFinite(n) || n<0)){ input.value=value===null?'':String(value); return; }
+          if(label==='الكمية') pendingInvoiceLines[index].qty=n===null?0:Math.round(n);
+          else pendingInvoiceLines[index].unitPrice=n===null?null:Math.round(n*100)/100;
+          var q=Number(pendingInvoiceLines[index].qty)||0, u=pendingInvoiceLines[index].unitPrice;
+          pendingInvoiceLines[index].lineTotal=(q>0 && u!==null)?Math.round(q*u*100)/100:null;
+          pendingInvoiceLines[index].needsReview=!(q>0 && u!==null && pendingInvoiceLines[index].lineTotal!==null);
+          pendingInvoiceLines=cleanInvoiceLines(pendingInvoiceLines); renderInvoiceBreakdown();
+          VF['vf-purchases'].value=pendingInvoiceLines.map(function(x){return x.name+(x.qty>0?' × '+x.qty:'');}).join('\n');
+        });
+        td.appendChild(input); return td;
+      }
+      tr.appendChild(numberEditor(item.qty>0?item.qty:'', '1', 'الكمية'));
+      tr.appendChild(numberEditor(item.unitPrice, '0.01', 'سعر الوحدة'));
+      var totalTd=document.createElement('td'); totalTd.className='ltr'; totalTd.textContent=item.lineTotal===null?'-':fmtUsd(item.lineTotal); tr.appendChild(totalTd);
+      var statusTd=document.createElement('td'); statusTd.textContent=item.needsReview?'بحاجة لإكمال البيانات':'مكتمل'; statusTd.style.color=item.needsReview?'#9a6700':'#177245'; tr.appendChild(statusTd);
       body.appendChild(tr);
     });
     table.appendChild(body); box.appendChild(table);
+    var hint=document.createElement('div'); hint.className='hint';
+    var missing=rows.filter(function(x){return x.needsReview;}).length;
+    hint.textContent=missing ? 'هناك '+missing+' صنف/أصناف تحتاج استكمال الكمية أو سعر الوحدة. يمكنك تعديل الخانات الصفراء أعلاه؛ ولن تُعدّ الأرقام الناقصة مؤكدة قبل مراجعتها.' : 'تم استخراج جميع الكميات والأسعار. راجعها قبل اعتماد الفاتورة.';
+    box.appendChild(hint);
   }
   var invoiceUploading = false, invoiceUploadGeneration = 0;
   VF['vf-invoiceFile'].addEventListener('change', function(){
@@ -2326,11 +2360,30 @@ svg.leaflet-zoom-animated{will-change:transform}
       return nextTextPage().then(function(){
         var embedded = texts.join('\n');
         // PDF النصي يُقرأ مباشرةً؛ أما الممسوح ضوئياً فيُحوّل إلى صور ويُقرأ بـ OCR.
-        if(embedded.replace(/\s/g,'').length > 45 && /(الوحدات|units|\/\s*x\s*\$)/i.test(embedded)){
-          return {text:embedded, pages:pdf.numPages, method:'النص المضمّن في PDF'};
+        var moneyRows=(embedded.match(/(?:^|\n)\s*\d[\d.,]*\s*\$\s*[A-Za-z]/gm)||[]).length;
+        var unitRows=(embedded.match(/\/\s*x\s*\$/gi)||[]).length;
+        var hasUnitWords=/(الوحدات|units)/i.test(embedded);
+        var hasEmbeddedStructure=embedded.replace(/\s/g,'').length > 45 && (unitRows >= 5 || (moneyRows >= 5 && hasUnitWords));
+        var embeddedParsed=hasEmbeddedStructure ? parseSmartechInvoiceText(embedded) : null;
+        function parseScore(parsed){
+          if(!parsed) return -1000;
+          return (parsed.lineItems ? parsed.lineItems.length*10 : (parsed.items||[]).length*6) - (parsed.reviewCount||0)*9 +
+            (parsed.totalMatches===true?35:0) + (parsed.netMatches===true?20:0) + (parsed.invoiceNo?3:0) + (parsed.date?2:0);
         }
-        setInvoiceStatus('الملف ممسوح ضوئياً؛ جارٍ تحويل الصفحات إلى صور وقراءتها...');
-        return renderPdfOcr(pdf).then(function(t){ return {text:t, pages:pdf.numPages, method:'OCR لصفحات PDF'}; });
+        // قارن طبقة النص الأصلية بنتيجة OCR؛ اختر النسخة التي تحتوي على أصناف وحقول
+        // مكتملة ومجموع متطابق، بدلاً من الاعتماد الأعمى على OCR أو النص المضمّن.
+        if(hasEmbeddedStructure && embeddedParsed && embeddedParsed.lineItems && embeddedParsed.lineItems.length>=5 &&
+           embeddedParsed.reviewCount===0 && embeddedParsed.totalMatches===true){
+          return {text:embedded, pages:pdf.numPages, method:'النص المضمّن في PDF (مطابقة الأصناف والإجمالي)'};
+        }
+        setInvoiceStatus(hasEmbeddedStructure ? 'تم العثور على نص داخل PDF لكن بعض حقوله غير مكتملة؛ جارٍ مقارنة النتيجة بقراءة الصفحات...' : 'الملف ممسوح ضوئياً؛ جارٍ تحويل الصفحات إلى صور وقراءتها...');
+        return renderPdfOcr(pdf).then(function(t){
+          var ocrParsed=parseSmartechInvoiceText(t);
+          if(embeddedParsed && parseScore(embeddedParsed)>=parseScore(ocrParsed)){
+            return {text:embedded, pages:pdf.numPages, method:'النص المضمّن في PDF (الأدق بعد المقارنة)'};
+          }
+          return {text:t, pages:pdf.numPages, method:'OCR لصفحات PDF (الأدق بعد المقارنة)'};
+        });
       });
     });
   }
@@ -2414,83 +2467,101 @@ svg.leaflet-zoom-animated{will-change:transform}
   function parseSmartechInvoiceText(raw){
     var text = normalizeInvoiceDigits(raw).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
     var lines = text.split(/\r?\n/).map(function(x){ return x.replace(/[\t\u00a0 ]+/g,' ').trim(); }).filter(Boolean);
-    if(!/(الوحدات|units)/i.test(text)) return null;
+    if(!/(الوحدات|units|\/\s*x\s*\$)/i.test(text)) return null;
     var lineItems=[], desc=[], currentLineTotal=null, gross=null, paid=null, discount=null, customer='', invoiceNo='', date='';
+    var pendingUnitPrice=null, pendingQty=0, reportedMismatchCount=0, orphanCount=0;
+    function compactLabel(line){
+      return String(line||'').normalize ? String(line||'').normalize('NFKC').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,'').toLowerCase() : String(line||'').replace(/\s+/g,'').toLowerCase();
+    }
     function firstMoney(line){
-      var vals = line.match(/-?\d[\d,]*(?:\.\d{1,3})?/g) || [];
+      var vals = normalizeInvoiceDigits(line).match(/-?\d[\d,]*(?:\.\d{1,3})?/g) || [];
       return vals.length ? moneyFromToken(vals[0]) : null;
     }
     function addProduct(){
       var name = desc.join(' ').replace(/[\t ]+/g,' ').trim();
       name = name.replace(/^[-|: ]+|[-|: ]+$/g,'').slice(0,180);
       if(name.length >= 2){
-        var unitPrice = pendingUnitPrice;
-        var qty = pendingQty;
-        var calc = (unitPrice !== null && qty > 0) ? Math.round(unitPrice*qty*100)/100 : null;
-        lineItems.push({name:name, qty:qty || 1, unitPrice:unitPrice, lineTotal:currentLineTotal !== null ? currentLineTotal : calc});
+        var unitPrice=pendingUnitPrice, qty=pendingQty;
+        var calc=(unitPrice!==null && qty>0)?Math.round(unitPrice*qty*100)/100:null;
+        var reported=currentLineTotal;
+        // OCR sometimes reads only the last digits of the extended amount (e.g. 80.00 as 00).
+        // Unit price × quantity is the more reliable calculation when both fields exist.
+        var lineTotal=calc!==null?calc:(reported!==null && reported>0?reported:null);
+        if(calc!==null && reported!==null && Math.abs(reported-calc)>0.02) reportedMismatchCount++;
+        lineItems.push({name:name, qty:qty, unitPrice:unitPrice, lineTotal:lineTotal,
+          needsReview:!(qty>0 && unitPrice!==null && lineTotal!==null), reportedTotal:reported});
       }
-      desc=[]; currentLineTotal=null; pendingUnitPrice=null; pendingQty=1;
+      desc=[]; currentLineTotal=null; pendingUnitPrice=null; pendingQty=0;
     }
-    var pendingUnitPrice=null, pendingQty=1;
+    function addOrphanVariant(line){
+      var m=line.match(/^([A-Z][A-Z0-9_-]{1,24})\s+\(([^)]+)\)$/i);
+      if(!m) return false;
+      var name=line, prev=lineItems.length?lineItems[lineItems.length-1]:null;
+      if(prev && new RegExp('^'+m[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(prev.name) && /\([^)]*\)\s*$/.test(prev.name)){
+        name=prev.name.replace(/\([^)]*\)\s*$/,'').trim()+' ('+m[2].trim()+')';
+      }
+      lineItems.push({name:name.slice(0,180),qty:0,unitPrice:null,lineTotal:null,needsReview:true,orphan:true});
+      orphanCount++;
+      return true;
+    }
     lines.forEach(function(line){
+      var compact=compactLabel(line);
       var noMatch = line.match(/\b(\d{4}-\d{3}-\d{5})\b/);
       if(noMatch) invoiceNo=noMatch[1];
-      if(/(?:العميل|customer)/i.test(line)){
-        var c = line.replace(/(?:العميل|customer)/ig,'').replace(/[|:]/g,' ').trim();
-        if(c.length>1) customer=c;
+      if(/(?:cash\s*van|cash|amount\s*paid|المدفوع|المقبوض)/i.test(line) || compact.indexOf('المدفوع')>=0){ var pv=firstMoney(line); if(pv!==null && pv>0) paid=pv; }
+      else if(/(?:discount|الخصم)/i.test(line) || compact.indexOf('الخصم')>=0){ var dv=firstMoney(line); if(dv!==null && dv>0) discount=dv; }
+      else if(/(?:الإجمالي|الاجمالي|االجمالي|االإجمالي|grand\s*total|total\s*amount)/i.test(line) || /ا+ل[إا]?جمالي/.test(compact) || compact.indexOf('grandtotal')>=0){ var gv=firstMoney(line); if(gv!==null && gv>0) gross=gv; }
+      // Arabic summary rows can be mangled by OCR; a dollar amount followed only by Arabic is not a product.
+      var summaryMoneyRow=line.match(/^\s*(-?\d[\d,]*(?:\.\d{1,3})?)\s*\$\s*(.*)$/);
+      if(summaryMoneyRow && /[\u0600-\u06FF]/.test(summaryMoneyRow[2]) && !/[A-Za-z]/.test(summaryMoneyRow[2])){
+        var sm=firstMoney(line); if(sm!==null && sm>0) gross=sm;
       }
-      if(/(?:Cash\s*Van|cash|amount\s*paid|المدفوع|المقبوض)/i.test(line)) paid=firstMoney(line);
-      else if(/(?:discount|الخصم)/i.test(line)) discount=firstMoney(line);
-      else if(/(?:الإجمالي|الاجمالي|االجمالي|االإجمالي|grand\s*total|total\s*amount)/i.test(line) && !/(discount|الخصم)/i.test(line)) gross=firstMoney(line);
-      var dateMatches = line.match(/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}/g);
-      if(dateMatches && dateMatches.length){
-        var cand=dateMatches[dateMatches.length-1], parts=cand.split(/[\/.-]/).map(Number), iso='';
-        if(parts[0]>=2000 && parts[0]<=2100 && parts[1]>=1 && parts[1]<=12 && parts[2]>=1 && parts[2]<=31) iso=parts[0]+'-'+('0'+parts[1]).slice(-2)+'-'+('0'+parts[2]).slice(-2);
-        else if(parts[2]>=2000 && parts[2]<=2100 && parts[1]>=1 && parts[1]<=12 && parts[0]>=1 && parts[0]<=31) iso=parts[2]+'-'+('0'+parts[1]).slice(-2)+'-'+('0'+parts[0]).slice(-2);
-        else {
-          var rev=cand.split('').reverse().join(''), rp=rev.split(/[\/.-]/).map(Number);
-          if(rp[0]>=2000 && rp[0]<=2100 && rp[1]>=1 && rp[1]<=12 && rp[2]>=1 && rp[2]<=31) iso=rp[0]+'-'+('0'+rp[1]).slice(-2)+'-'+('0'+rp[2]).slice(-2);
-        }
-        if(iso) date=iso;
+      if(compact.indexOf('العميل')>=0 || /customer/i.test(line)){
+        var c=line.replace(/(?:العميل|customer)/ig,'').replace(/[|:]/g,' ').trim();
+        if(c.length>2 && /[\u0600-\u06FF]/.test(c)) customer=c;
       }
-      if(/(الوحدات|units|\/\s*x\s*\$)/i.test(line)){
+      var dateMatch=text.match(/(?:^|\D)(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(20\d{2})(?:\D|$)/);
+      if(dateMatch){ var dd=+dateMatch[1], mm=+dateMatch[2], yy=+dateMatch[3]; if(dd>=1&&dd<=31&&mm>=1&&mm<=12) date=yy+'-'+('0'+mm).slice(-2)+'-'+('0'+dd).slice(-2); }
+      if(/(?:الوحدات|units|\/\s*x\s*\$)/i.test(line)){
         var nums=line.match(/\d[\d,]*(?:\.\d{1,3})?/g) || [];
         if(nums.length>=2){
           pendingUnitPrice=moneyFromToken(nums[nums.length-2]);
-          pendingQty=Math.max(1, Math.min(100000, Math.round(moneyFromToken(nums[nums.length-1]) || 1)));
+          pendingQty=Math.max(0,Math.min(100000,Math.round(moneyFromToken(nums[nums.length-1])||0)));
         }
         addProduct(); return;
       }
-      if(/(?:Cash\s*Van|cash|discount|الإجمالي|الاجمالي|االجمالي|grand\s*total|total\s*amount|طلب|العميل|customer|الاحتفاظ|مشغل|بواسطة أودو)/i.test(line)) return;
+      if(/(?:cash\s*van|cash|discount|الإجمالي|الاجمالي|االجمالي|grand\s*total|total\s*amount|طلب|العميل|customer|الاحتفاظ|مشغل|بواسطة\s*أودو)/i.test(line) || compact.indexOf('الإجمالي')>=0 || compact.indexOf('العميل')>=0) return;
       if(/^[-_]{5,}$/.test(line)) return;
       var row = line.match(/^\s*(?:[$]\s*)?(-?\d[\d,]*(?:\.\d{1,3})?)\s*\$\s*(.*?)\s*$/);
+      if(!row){ row=line.match(/^\s*\$\s*(-?\d[\d,]*(?:\.\d{1,3})?)\s+(.*?)\s*$/); }
       if(!row){
-        // بعض محركات OCR تُظهر رمز الدولار قبل القيمة أو بعد الوصف.
-        row = line.match(/^\s*\$\s*(-?\d[\d,]*(?:\.\d{1,3})?)\s+(.*?)\s*$/);
+        var currencyAt=line.match(/(-?\d[\d,]*(?:\.\d{1,3})?)\s*\$/);
+        if(currencyAt){ var descriptionAnywhere=line.replace(currencyAt[0],' ').replace(/[$]/g,' ').replace(/[\t ]+/g,' ').trim(); if(descriptionAnywhere) row=[null,currencyAt[1],descriptionAnywhere]; }
       }
-      if(!row){
-        var currencyAt = line.match(/(-?\d[\d,]*(?:\.\d{1,3})?)\s*\$/);
-        if(currencyAt){ var descriptionAnywhere = line.replace(currencyAt[0], ' ').replace(/[$]/g,' ').replace(/[\t ]+/g,' ').trim();
-          if(descriptionAnywhere) row=[null,currencyAt[1],descriptionAnywhere]; }
-      }
-      if(row && row[2] && /[A-Za-z\u0600-\u06FF]/.test(row[2])){
+      if(row && row[2] && /[A-Za-z]/.test(row[2])){
         if(desc.length) addProduct();
         currentLineTotal=moneyFromToken(row[1]);
+        if(currentLineTotal===0) currentLineTotal=null;
         desc.push(row[2].replace(/[$]/g,'').trim());
       } else if(desc.length && /[A-Za-z\u0600-\u06FF]/.test(line) && !/SmarTech|info@|www\./i.test(line)){
         desc.push(line);
+      } else if(!desc.length && /^[A-Z][A-Z0-9_-]{1,24}\s+\([^)]+\)$/i.test(line)){
+        addOrphanVariant(line);
       }
     });
+    if(desc.length) addProduct();
     var itemTotal=lineItems.reduce(function(sum,x){ return sum+(x.lineTotal||0); },0);
-    if(gross===null && lineItems.length) gross=Math.round(itemTotal*100)/100;
-    if(paid===null && gross!==null) paid=Math.max(0, Math.round((gross-(discount||0))*100)/100);
-    var items=lineItems.map(function(x){ return x.name+' × '+x.qty; });
+    var complete=lineItems.length>0 && lineItems.every(function(x){return !x.needsReview;});
+    if(gross===null && lineItems.length && complete) gross=Math.round(itemTotal*100)/100;
+    if(paid===null && gross!==null) paid=Math.max(0,Math.round((gross-(discount||0))*100)/100);
+    var items=lineItems.map(function(x){ return x.name+(x.qty>0?' × '+x.qty:''); });
     var lineSum=Math.round(itemTotal*100)/100;
     if(!lineItems.length && gross===null && !invoiceNo && !date) return null;
-    return {total:gross, gross:gross, paid:paid, discount:discount, lineSum:lineSum,
-      totalMatches:(gross!==null && lineItems.length ? Math.abs(lineSum-gross)<=0.02 : null),
+    return {total:gross,gross:gross,paid:paid,discount:discount,lineSum:lineSum,
+      totalMatches:(gross!==null && complete ? Math.abs(lineSum-gross)<=0.02 : null),
       netMatches:(paid!==null && gross!==null && discount!==null ? Math.abs((gross-discount)-paid)<=0.02 : null),
-      items:items, lineItems:lineItems, invoiceNo:invoiceNo, date:date, customer:customer, lines:lines};
+      items:items,lineItems:lineItems,invoiceNo:invoiceNo,date:date,customer:customer,lines:lines,
+      reviewCount:lineItems.filter(function(x){return x.needsReview;}).length, reportedMismatchCount:reportedMismatchCount, orphanCount:orphanCount};
   }
   function applyParsedInvoice(raw, sourceLabel){
     var parsed = parseSmartechInvoiceText(raw) || parseInvoiceText(raw);
@@ -2515,7 +2586,10 @@ svg.leaflet-zoom-animated{will-change:transform}
       (parsed.discount !== null && parsed.discount !== undefined ? ' · الخصم ' + fmtUsd(parsed.discount) : '') +
       '، ' + parsed.items.length + ' منتج' + detail +
       (parsed.invoiceNo ? '، رقم الطلب ' + parsed.invoiceNo : '') + (parsed.date ? '، التاريخ ' + parsed.date : '') +
-      (parsed.customer ? '، العميل ' + parsed.customer : '') + audit + '. راجع القيم قبل اعتمادها.');
+      (parsed.customer ? '، العميل ' + parsed.customer : '') +
+      (parsed.reviewCount ? ' · ' + parsed.reviewCount + ' صنف يحتاج استكمال بياناته في الجدول أدناه' : '') +
+      (parsed.reportedMismatchCount ? ' · أُعيد حساب ' + parsed.reportedMismatchCount + ' إجمالي صنف من سعر الوحدة × الكمية بسبب اختلاف قراءة OCR' : '') +
+      audit + '. راجع القيم قبل اعتمادها.');
     return parsed;
   }
   VF['vf-parseInvoiceText'].addEventListener('click', function(){
