@@ -379,6 +379,13 @@ svg.leaflet-zoom-animated{will-change:transform}
   #vf-invoiceFile{width:100%;padding:10px;border:1px dashed #9bbdc4;border-radius:10px;background:#fff;font:inherit}
   .invoice-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
   .invoice-preview img{max-width:170px;max-height:150px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px;margin-top:9px}
+  .invoice-preview .pdf-preview{display:block;width:100%;height:230px;border:1px solid #d5e0e7;border-radius:10px;background:#fff;margin-top:9px}
+  .invoice-preview .pdf-open{display:inline-flex;gap:7px;align-items:center;margin-top:8px;color:#087f8c;font-weight:700;text-decoration:none}
+  .invoice-breakdown{overflow:auto;margin-top:9px;border:1px solid #dce8ed;border-radius:10px;background:#fff}
+  .invoice-breakdown table{width:100%;min-width:500px;border-collapse:collapse;font-size:12px}
+  .invoice-breakdown th,.invoice-breakdown td{padding:7px 8px;border-bottom:1px solid #e8eef2;text-align:right;vertical-align:top}
+  .invoice-breakdown th{background:#eaf3f5;color:#244a59;white-space:nowrap}
+  .invoice-breakdown td.ltr{direction:ltr;unicode-bidi:plaintext;white-space:nowrap}
   .invoice-status{margin-top:8px;font-size:12px;color:#35616b;line-height:1.55}
   .invoice-status.error{color:#b42318}
   .invoice-raw,.visit-extra{border:1px solid var(--line);border-radius:12px;background:#fff;margin-top:10px;padding:10px}
@@ -576,8 +583,8 @@ svg.leaflet-zoom-animated{will-change:transform}
           <div><label for="vf-no">رقم الزيارة</label><input type="number" id="vf-no" min="1" step="1" inputmode="numeric"></div>
         </div>
         <div class="invoice-tools">
-          <div class="invoice-tools-head"><b>فاتورة البيع</b><span>ارفع صورة الفاتورة لقراءة المنتجات والمبلغ تلقائياً</span></div>
-          <input type="file" id="vf-invoiceFile" accept="image/*" capture="environment">
+          <div class="invoice-tools-head"><b>فاتورة البيع</b><span>ارفع PDF أو صورة؛ يقرأ البرنامج صفحات الفاتورة ويستخرج الأصناف والكميات والأسعار</span></div>
+          <input type="file" id="vf-invoiceFile" accept="application/pdf,.pdf,image/*" capture="environment">
           <div class="invoice-actions">
             <button type="button" class="btn primary" id="vf-readInvoice">▤ قراءة الفاتورة</button>
             <button type="button" class="btn" id="vf-clearInvoiceImage">إزالة الصورة</button>
@@ -585,11 +592,14 @@ svg.leaflet-zoom-animated{will-change:transform}
           <div id="vf-invoicePreview" class="invoice-preview" hidden></div>
           <div id="vf-invoiceStatus" class="invoice-status" role="status">بعد القراءة، راجع المنتجات والمبلغ قبل حفظ الزيارة.</div>
           <div class="vgrid">
-            <div><label for="vf-invoiceNo">رقم الفاتورة</label><input type="text" id="vf-invoiceNo" maxlength="80"></div>
+            <div><label for="vf-invoiceNo">رقم الفاتورة / الطلب</label><input type="text" id="vf-invoiceNo" maxlength="80"></div>
             <div><label for="vf-lastInv">تاريخ الفاتورة</label><input type="date" id="vf-lastInv"></div>
-            <div class="span2"><label for="vf-purchases">المنتجات التي اشتراها المحل (منتج في كل سطر)</label><textarea id="vf-purchases" maxlength="3000" rows="4" placeholder="مثال: GOUI Power Bank 20,000mAh × 2"></textarea></div>
+            <div><label for="vf-invoiceGross">إجمالي الأصناف قبل الخصم (USD)</label><input type="number" id="vf-invoiceGross" min="0" step="0.01"></div>
+            <div><label for="vf-invoiceDiscount">الخصم (USD)</label><input type="number" id="vf-invoiceDiscount" min="0" step="0.01"></div>
+            <div class="span2"><label for="vf-invoiceCustomer">اسم العميل الظاهر في الفاتورة</label><input type="text" id="vf-invoiceCustomer" maxlength="200" placeholder="يُستخرج من الفاتورة للمطابقة مع المتجر المحدد"></div>
+            <div class="span2"><label for="vf-purchases">المنتجات التي اشتراها المحل (البراند هو أول كلمة في اسم المنتج)</label><textarea id="vf-purchases" maxlength="3000" rows="5" placeholder="مثال: GOUI Power Bank 20,000mAh × 2"></textarea><div id="vf-invoiceBreakdown" class="invoice-breakdown" hidden></div></div>
           </div>
-          <details class="invoice-raw"><summary>النص المستخرج من الفاتورة — للمراجعة والتصحيح</summary><textarea id="vf-invoiceText" rows="5" maxlength="7000" placeholder="سيظهر النص المقروء هنا..."></textarea><div class="invoice-actions"><button type="button" class="btn small" id="vf-parseInvoiceText">إعادة استخراج البيانات من النص</button></div></details>
+          <details class="invoice-raw"><summary>النص المستخرج من الفاتورة — للمراجعة والتصحيح</summary><textarea id="vf-invoiceText" rows="5" maxlength="7000" placeholder="سيظهر النص المقروء هنا؛ البراند هو أول كلمة في اسم كل صنف."></textarea><div class="invoice-actions"><button type="button" class="btn small" id="vf-parseInvoiceText">إعادة استخراج البيانات من النص</button></div></details>
           <label class="invoice-verified"><input type="checkbox" id="vf-invoiceVerified" checked> راجعت المنتجات والمبلغ ورقم الفاتورة وطابقتها مع الصورة، واعتمد البيانات في التقارير.</label>
           <div class="ocr-note">تنبيه: القراءة آلية واقتراحية. أي فاتورة تُقرأ آلياً تبقى غير معتمدة في التقارير حتى تراجعها وتفعّل خيار الاعتماد أعلاه.</div>
         </div>
@@ -981,10 +991,25 @@ svg.leaflet-zoom-animated{will-change:transform}
   function cloudAssetsApi(fs){
     return {
       upload: function(file){
-        return shrink(file).then(function(dataUrl){
+        var isPdf = file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''));
+        var dataPromise;
+        if(isPdf){
+          dataPromise = new Promise(function(resolve, reject){
+            if(file.size > 650 * 1024){ reject(new Error('pdf-too-large')); return; }
+            var reader = new FileReader();
+            reader.onload = function(){
+              var dataUrl = String(reader.result || '');
+              // Firestore document limit is 1 MiB; leave headroom for metadata.
+              if(dataUrl.length > 920000) reject(new Error('pdf-too-large')); else resolve(dataUrl);
+            };
+            reader.onerror = function(){ reject(new Error('pdf-read')); };
+            reader.readAsDataURL(file);
+          });
+        } else dataPromise = shrink(file);
+        return dataPromise.then(function(dataUrl){
           var id = hex32();
           cloudAssets[id] = dataUrl;
-          return fs.collection('assets').doc(id).set({data:dataUrl, t:Date.now()}).then(function(){ return {id:id}; });
+          return fs.collection('assets').doc(id).set({data:dataUrl, t:Date.now(), mime:isPdf ? 'application/pdf' : 'image/jpeg'}).then(function(){ return {id:id}; });
         });
       },
       delete: function(id){ delete cloudAssets[id]; return fs.collection('assets').doc(id).delete(); }
@@ -1120,12 +1145,39 @@ svg.leaflet-zoom-animated{will-change:transform}
     return a.map(function(x){ return String(x && x.name ? x.name : x || '').trim().slice(0,180); })
       .filter(Boolean).slice(0,60);
   }
+  // وفق تنسيق الفواتير المعتمد: أول كلمة في اسم الصنف هي البراند.
+  function brandFromProductName(value){
+    var name = String(value || '').trim().replace(/^[\s|:;,.\-]+/, '');
+    if(!name) return '';
+    var first = name.split(/\s+/)[0] || '';
+    return first.replace(/^[^A-Za-z0-9\u0600-\u06FF]+|[^A-Za-z0-9\u0600-\u06FF_-]+$/g, '').slice(0,60);
+  }
+  function cleanInvoiceLines(lines){
+    return (Array.isArray(lines) ? lines : []).slice(0,60).map(function(x){
+      x = x || {}; var name = String(x.name||'').trim().slice(0,180);
+      var qty = Math.max(0, Math.min(100000, num(x.qty, 0)));
+      return {name:name, brand:brandFromProductName(name), qty:qty,
+        unitPrice:cleanMoney(x.unitPrice), lineTotal:cleanMoney(x.lineTotal)};
+    }).filter(function(x){ return !!x.name; });
+  }
   function productInfo(value){
     var raw = String(value || '').trim();
     var m = raw.match(/^(.*?)\s+(?:[x×]\s*)(\d{1,5})$/i);
     var qty = m ? Math.max(1, Math.min(100000, parseInt(m[2],10) || 1)) : 1;
-    var name = m ? m[1].trim() : raw;
-    return {name:name.slice(0,180), qty:qty};
+    var name = (m ? m[1].trim() : raw).slice(0,180);
+    return {name:name, brand:brandFromProductName(name), qty:qty};
+  }
+  function visitBrandSummary(v){
+    var lines = cleanInvoiceLines(v && v.invoiceLines), counts = {};
+    if(lines.length){
+      lines.forEach(function(x){ var key=x.brand.toLocaleLowerCase(); if(key) counts[key]=(counts[key]||{name:x.brand,qty:0}); if(key) counts[key].qty+=x.qty; });
+    } else {
+      cleanItems(v && v.items, v && v.purchases).forEach(function(item){
+        var info=productInfo(item), key=info.brand.toLocaleLowerCase();
+        if(key){ counts[key]=counts[key]||{name:info.brand,qty:0}; counts[key].qty+=info.qty; }
+      });
+    }
+    return Object.keys(counts).map(function(k){ return counts[k].name+' ('+counts[k].qty+')'; }).join('، ');
   }
   function hasInvoiceData(v){
     if(!v) return false;
@@ -1152,7 +1204,9 @@ svg.leaflet-zoom-animated{will-change:transform}
       store:String(v.store||'').slice(0,200), owner:String(v.owner||'').slice(0,200), phone:String(v.phone||'').slice(0,60),
       type:(v.type === 'new' || v.type === 'old') ? v.type : '', lastInvoice:cleanDate(v.lastInvoice),
       purchases:String(v.purchases||'').slice(0,3000), invoice:cleanMoney(v.invoice),
-      items:cleanItems(v.items, v.purchases), invoiceNo:String(v.invoiceNo||'').slice(0,80),
+      items:cleanItems(v.items, v.purchases), invoiceLines:cleanInvoiceLines(v.invoiceLines), invoiceNo:String(v.invoiceNo||'').slice(0,80),
+      invoiceGross:cleanMoney(v.invoiceGross), invoiceDiscount:cleanMoney(v.invoiceDiscount), invoiceCustomer:String(v.invoiceCustomer||'').slice(0,200),
+      invoiceFileType:String(v.invoiceFileType||'').slice(0,80), invoiceFileName:String(v.invoiceFileName||'').slice(0,180),
       invoiceImageId:cleanAssetId(v.invoiceImageId), invoiceText:String(v.invoiceText||'').slice(0,7000),
       invoiceVerified:v.invoiceVerified !== false,
       visitLat:(v.visitLat !== null && v.visitLat !== undefined && isFinite(Number(v.visitLat))) ? Number(v.visitLat) : null,
@@ -1946,10 +2000,10 @@ svg.leaflet-zoom-animated{will-change:transform}
   var VF = {};
   ['vPin','vFormWrap','vHint','vForm','vFormTitle','vBody','vEmpty','vCount','vBack','vCsv','vPdf','vSave','vCancel','vMsg',
    'vf-store','vf-owner','vf-phone','vf-type','vf-no','vf-date','vf-lastInv','vf-purchases','vf-invoice','vf-address','vf-notes','vf-sync',
-   'vf-invoiceFile','vf-readInvoice','vf-clearInvoiceImage','vf-invoicePreview','vf-invoiceStatus','vf-invoiceNo','vf-invoiceText','vf-invoiceVerified','vf-parseInvoiceText',
+   'vf-invoiceFile','vf-readInvoice','vf-clearInvoiceImage','vf-invoicePreview','vf-invoiceStatus','vf-invoiceNo','vf-invoiceText','vf-invoiceVerified','vf-parseInvoiceText','vf-invoiceGross','vf-invoiceDiscount','vf-invoiceCustomer','vf-invoiceBreakdown',
    'vfFrom','vfTo','vfText','vfClear'
   ].forEach(function(id){ VF[id] = $(id); });
-  var vSel = '', vEditing = null, vMsgTimer = null, pendingInvoiceImageId = '', originalInvoiceImageId = '', visitSaving = false, ocrScriptLoading = null, ocrWorkerLoading = null, ocrWorker = null;
+  var vSel = '', vEditing = null, vMsgTimer = null, pendingInvoiceImageId = '', originalInvoiceImageId = '', pendingInvoiceFileType = '', pendingInvoiceFileName = '', originalInvoiceFileType = '', originalInvoiceFileName = '', pendingInvoiceLines = [], visitSaving = false, ocrScriptLoading = null, ocrWorkerLoading = null, ocrWorker = null, pdfJsLoading = null;
 
   function pinById(id){ var p = id ? findLocal('pins', id) : null; return (p && !p._new) ? p : null; }
   function visitsOf(pinId){ return state.visits.filter(function(v){ return v.pinId === pinId; }); }
@@ -1998,7 +2052,7 @@ svg.leaflet-zoom-animated{will-change:transform}
   function resetForm(){
     invoiceUploadGeneration++; invoiceUploading = false; VF.vSave.disabled = false;
     if(pendingInvoiceImageId && pendingInvoiceImageId !== originalInvoiceImageId && assetsApi) assetsApi.delete(pendingInvoiceImageId).catch(function(){});
-    pendingInvoiceImageId = ''; originalInvoiceImageId = '';
+    pendingInvoiceImageId = ''; originalInvoiceImageId = ''; pendingInvoiceFileType=''; pendingInvoiceFileName=''; originalInvoiceFileType=''; originalInvoiceFileName=''; pendingInvoiceLines=[];
     vEditing = null;
     var p = pinById(vSel);
     VF.vFormWrap.style.display = p ? '' : 'none';
@@ -2015,7 +2069,9 @@ svg.leaflet-zoom-animated{will-change:transform}
     VF['vf-lastInv'].value = p.lastInvoice || '';
     VF['vf-purchases'].value = ''; VF['vf-invoice'].value = ''; VF['vf-address'].value = lastAddress(p.id); VF['vf-notes'].value = '';
     VF['vf-invoiceNo'].value = ''; VF['vf-invoiceText'].value = ''; VF['vf-invoiceFile'].value = ''; VF['vf-invoiceVerified'].checked = true;
-    showInvoicePreview(''); setInvoiceStatus('يمكنك تسجيل الزيارة مباشرة أو رفع صورة الفاتورة لقراءة المنتجات.');
+    VF['vf-invoiceGross'].value = ''; VF['vf-invoiceDiscount'].value = ''; VF['vf-invoiceCustomer'].value = '';
+    pendingInvoiceFileType=''; pendingInvoiceFileName=''; originalInvoiceFileType=''; originalInvoiceFileName='';
+    renderInvoiceBreakdown(); showInvoicePreview(''); setInvoiceStatus('يمكنك تسجيل الزيارة مباشرة أو رفع صورة أو PDF للفاتورة وقراءة الأصناف تلقائياً.');
     VF['vf-sync'].checked = true;
   }
   function startEdit(id){
@@ -2030,8 +2086,11 @@ svg.leaflet-zoom-animated{will-change:transform}
     VF['vf-lastInv'].value = v.lastInvoice; VF['vf-purchases'].value = v.purchases;
     VF['vf-invoice'].value = v.invoice === null ? '' : v.invoice; VF['vf-address'].value = v.address; VF['vf-notes'].value = v.notes;
     VF['vf-invoiceNo'].value = v.invoiceNo || ''; VF['vf-invoiceText'].value = v.invoiceText || ''; VF['vf-invoiceVerified'].checked = v.invoiceVerified !== false;
-    VF['vf-invoiceFile'].value = ''; pendingInvoiceImageId = v.invoiceImageId || ''; originalInvoiceImageId = pendingInvoiceImageId; showInvoicePreview(pendingInvoiceImageId);
-    setInvoiceStatus(pendingInvoiceImageId ? 'تم ربط صورة الفاتورة بهذه الزيارة.' : 'لا توجد صورة فاتورة محفوظة لهذه الزيارة.');
+    VF['vf-invoiceGross'].value = v.invoiceGross == null ? '' : v.invoiceGross; VF['vf-invoiceDiscount'].value = v.invoiceDiscount == null ? '' : v.invoiceDiscount; VF['vf-invoiceCustomer'].value = v.invoiceCustomer || '';
+    VF['vf-invoiceFile'].value = ''; pendingInvoiceImageId = v.invoiceImageId || ''; originalInvoiceImageId = pendingInvoiceImageId;
+    pendingInvoiceFileType = originalInvoiceFileType = v.invoiceFileType || 'image/jpeg'; pendingInvoiceFileName = originalInvoiceFileName = v.invoiceFileName || ''; pendingInvoiceLines = cleanInvoiceLines(v.invoiceLines);
+    showInvoicePreview(pendingInvoiceImageId, pendingInvoiceFileType, pendingInvoiceFileName); renderInvoiceBreakdown();
+    setInvoiceStatus(pendingInvoiceImageId ? 'تم ربط ملف الفاتورة بهذه الزيارة.' : 'لا يوجد ملف فاتورة محفوظ لهذه الزيارة.');
     VF['vf-sync'].checked = false;
     VF.vFormTitle.textContent = 'تعديل الزيارة رقم ' + v.no;
     VF.vCancel.style.display = '';
@@ -2096,36 +2155,80 @@ svg.leaflet-zoom-animated{will-change:transform}
     VF['vf-invoiceStatus'].textContent = msg;
     VF['vf-invoiceStatus'].classList.toggle('error', !!isError);
   }
-  function showInvoicePreview(id){
+  function showInvoicePreview(id, fileType, fileName){
     var box = VF['vf-invoicePreview']; box.replaceChildren();
     var url = id && window.__blobUrl(id);
-    if(url){ box.hidden = false; box.appendChild(h('img', {src:url, alt:'صورة الفاتورة'})); }
-    else box.hidden = true;
+    if(!url){ box.hidden = true; return; }
+    box.hidden = false;
+    if(fileType === 'application/pdf' || /\.pdf$/i.test(fileName || '')){
+      var frame = document.createElement('iframe'); frame.className = 'pdf-preview'; frame.src = url;
+      frame.title = 'معاينة ملف الفاتورة PDF'; box.appendChild(frame);
+      var link = document.createElement('a'); link.className = 'pdf-open'; link.href = url; link.target = '_blank'; link.rel = 'noopener';
+      link.textContent = '↗ فتح ملف الفاتورة PDF' + (fileName ? ' · ' + fileName : ''); box.appendChild(link);
+    } else box.appendChild(h('img', {src:url, alt:'صورة الفاتورة'}));
+  }
+  function renderInvoiceBreakdown(){
+    var box=VF['vf-invoiceBreakdown']; if(!box) return;
+    box.replaceChildren();
+    var rows=cleanInvoiceLines(pendingInvoiceLines);
+    if(!rows.length){ box.hidden=true; return; }
+    box.hidden=false;
+    var table=document.createElement('table');
+    var thead=document.createElement('thead'), hr=document.createElement('tr');
+    ['البراند (أول كلمة)','اسم المنتج الكامل','الكمية','سعر الوحدة','إجمالي الصنف'].forEach(function(label){ var th=document.createElement('th'); th.textContent=label; hr.appendChild(th); });
+    thead.appendChild(hr); table.appendChild(thead);
+    var body=document.createElement('tbody');
+    rows.forEach(function(item){
+      var tr=document.createElement('tr');
+      [item.brand || brandFromProductName(item.name), item.name, String(item.qty), item.unitPrice===null?'-':fmtUsd(item.unitPrice), item.lineTotal===null?'-':fmtUsd(item.lineTotal)].forEach(function(value,i){
+        var td=document.createElement('td'); td.textContent=value; if(i>=2) td.className='ltr'; tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    table.appendChild(body); box.appendChild(table);
   }
   var invoiceUploading = false, invoiceUploadGeneration = 0;
   VF['vf-invoiceFile'].addEventListener('change', function(){
     var f = VF['vf-invoiceFile'].files && VF['vf-invoiceFile'].files[0]; if(!f) return;
-    if(!/^image\/(png|jpeg|webp)$/.test(f.type)){ setInvoiceStatus('نوع الملف غير مدعوم. ارفع صورة JPG أو PNG أو WebP.', true); VF['vf-invoiceFile'].value=''; return; }
-    if(f.size > 12*1024*1024){ setInvoiceStatus('حجم صورة الفاتورة أكبر من 12 ميغابايت.', true); VF['vf-invoiceFile'].value=''; return; }
-    if(!assetsApi){ setInvoiceStatus('خدمة حفظ الصور غير جاهزة حالياً.', true); return; }
-    // أي صورة جديدة تعني أن بيانات الفاتورة تحتاج مراجعة قبل اعتمادها في التقارير.
+    var isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+    if(!isPdf && !/^image\/(png|jpeg|webp)$/.test(f.type)){ setInvoiceStatus('نوع الملف غير مدعوم. ارفع فاتورة PDF أو صورة JPG أو PNG أو WebP.', true); VF['vf-invoiceFile'].value=''; return; }
+    if(isPdf && f.size > 15*1024*1024){ setInvoiceStatus('حجم ملف PDF أكبر من 15 ميغابايت. قلّل حجمه ثم أعد المحاولة.', true); VF['vf-invoiceFile'].value=''; return; }
+    if(!isPdf && f.size > 12*1024*1024){ setInvoiceStatus('حجم صورة الفاتورة أكبر من 12 ميغابايت.', true); VF['vf-invoiceFile'].value=''; return; }
     VF['vf-invoiceVerified'].checked = false;
+    pendingInvoiceLines = [];
     var generation = ++invoiceUploadGeneration;
+    if(isPdf && f.size > 650*1024){
+      var oldLarge = pendingInvoiceImageId; pendingInvoiceImageId='';
+      pendingInvoiceFileType='application/pdf'; pendingInvoiceFileName=String(f.name || 'invoice.pdf').slice(0,180);
+      if(oldLarge && oldLarge !== originalInvoiceImageId && assetsApi) assetsApi.delete(oldLarge).catch(function(){});
+      showInvoicePreview('');
+      setInvoiceStatus('تم اختيار ملف PDF. سيُقرأ مباشرة، لكن حجمه أكبر من حد الحفظ السحابي؛ سيُحفظ النص والمنتجات والمبالغ المستخرجة دون إرفاق النسخة الأصلية. اضغط «قراءة الفاتورة».');
+      return;
+    }
+    if(!assetsApi){ setInvoiceStatus('خدمة حفظ ملفات الفواتير غير جاهزة حالياً.', true); return; }
     invoiceUploading = true; VF.vSave.disabled = true;
-    setInvoiceStatus('جارٍ حفظ صورة الفاتورة...');
+    setInvoiceStatus(isPdf ? 'جارٍ حفظ ملف PDF...' : 'جارٍ حفظ صورة الفاتورة...');
     assetsApi.upload(f).then(function(res){
       if(generation !== invoiceUploadGeneration){ assetsApi.delete(res.id).catch(function(){}); return; }
-      var old = pendingInvoiceImageId; pendingInvoiceImageId = res.id; showInvoicePreview(res.id);
+      var old = pendingInvoiceImageId; pendingInvoiceImageId = res.id;
+      pendingInvoiceFileType = isPdf ? 'application/pdf' : f.type; pendingInvoiceFileName = String(f.name || (isPdf ? 'invoice.pdf' : 'invoice-image')).slice(0,180);
+      showInvoicePreview(res.id, pendingInvoiceFileType, pendingInvoiceFileName);
       if(old && old !== originalInvoiceImageId && old !== res.id) assetsApi.delete(old).catch(function(){});
-      setInvoiceStatus('تم حفظ الصورة. اضغط «قراءة الفاتورة» لاستخراج المبلغ والمنتجات، ثم راجعها قبل الاعتماد.');
-    }).catch(function(){ if(generation === invoiceUploadGeneration) setInvoiceStatus('تعذّر حفظ صورة الفاتورة. حاول مرة أخرى.', true); })
-      .then(function(){ if(generation === invoiceUploadGeneration){ invoiceUploading = false; if(!visitSaving) VF.vSave.disabled = false; } });
+      setInvoiceStatus(isPdf ? 'تم حفظ ملف PDF. اضغط «قراءة الفاتورة» لاستخراج تفاصيل جميع الصفحات.' : 'تم حفظ الصورة. اضغط «قراءة الفاتورة» لاستخراج المبلغ والمنتجات.');
+    }).catch(function(err){
+      if(generation === invoiceUploadGeneration){
+        var msg = err && err.message === 'pdf-too-large' ? 'تعذّر حفظ نسخة PDF الأصلية؛ يمكنك مع ذلك قراءة الملف ما دام محدداً في حقل الرفع.' : 'تعذّر حفظ ملف الفاتورة. حاول مرة أخرى.';
+        setInvoiceStatus(msg, true);
+      }
+    }).then(function(){ if(generation === invoiceUploadGeneration){ invoiceUploading = false; if(!visitSaving) VF.vSave.disabled = false; } });
   });
   VF['vf-clearInvoiceImage'].addEventListener('click', function(){
-    var old = pendingInvoiceImageId; pendingInvoiceImageId = ''; showInvoicePreview('');
+    var old = pendingInvoiceImageId; pendingInvoiceImageId = ''; pendingInvoiceFileType=''; pendingInvoiceFileName='';
+    showInvoicePreview('');
     if(old && old !== originalInvoiceImageId && assetsApi) assetsApi.delete(old).catch(function(){});
-    setInvoiceStatus('تمت إزالة صورة الفاتورة من الزيارة.');
+    setInvoiceStatus('تمت إزالة ملف الفاتورة من الزيارة.');
   });
+  VF['vf-purchases'].addEventListener('input', function(){ pendingInvoiceLines = []; renderInvoiceBreakdown(); });
   function loadTesseract(){
     if(window.Tesseract) return Promise.resolve(window.Tesseract);
     if(ocrScriptLoading) return ocrScriptLoading;
@@ -2149,6 +2252,87 @@ svg.leaflet-zoom-animated{will-change:transform}
       }});
     }).then(function(worker){ ocrWorker = worker; return worker; }).catch(function(err){ ocrWorkerLoading = null; throw err; });
     return ocrWorkerLoading;
+  }
+  function loadPdfJs(){
+    if(window.pdfjsLib && window.pdfjsLib.getDocument) return Promise.resolve(window.pdfjsLib);
+    if(pdfJsLoading) return pdfJsLoading;
+    pdfJsLoading = new Promise(function(resolve, reject){
+      var sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      sc.onload = function(){
+        var lib = window.pdfjsLib;
+        if(!lib || !lib.getDocument){ reject(new Error('pdf-library')); return; }
+        lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        resolve(lib);
+      };
+      sc.onerror = function(){ reject(new Error('pdf-network')); };
+      document.head.appendChild(sc);
+    }).catch(function(err){ pdfJsLoading = null; throw err; });
+    return pdfJsLoading;
+  }
+  function readFileBuffer(file){
+    if(file && file.arrayBuffer) return file.arrayBuffer();
+    return new Promise(function(resolve, reject){
+      var r = new FileReader(); r.onload = function(){ resolve(r.result); }; r.onerror = function(){ reject(new Error('pdf-read')); }; r.readAsArrayBuffer(file);
+    });
+  }
+  function pdfTextLines(page){
+    return page.getTextContent().then(function(content){
+      var groups = [];
+      (content.items || []).forEach(function(it){
+        var value = String(it.str || '').trim(); if(!value) return;
+        var tr = it.transform || [], x = Number(tr[4]) || 0, y = Number(tr[5]) || 0;
+        var g = null;
+        for(var i=0;i<groups.length;i++){ if(Math.abs(groups[i].y-y) < 3.2){ g=groups[i]; break; } }
+        if(!g){ g={y:y, items:[]}; groups.push(g); }
+        g.items.push({x:x, text:value});
+      });
+      groups.sort(function(a,b){ return b.y-a.y; });
+      return groups.map(function(g){
+        g.items.sort(function(a,b){ return a.x-b.x; });
+        return g.items.map(function(x){ return x.text; }).join(' ').replace(/[\t ]+/g,' ').trim();
+      }).filter(Boolean).join('\n');
+    });
+  }
+  function renderPdfOcr(pdf){
+    return getOcrWorker().then(function(worker){
+      var pageNo = 1, out = [];
+      function next(){
+        if(pageNo > pdf.numPages) return Promise.resolve(out.join('\n'));
+        setInvoiceStatus('قراءة صفحة PDF ' + pageNo + ' من ' + pdf.numPages + '...');
+        return pdf.getPage(pageNo++).then(function(page){
+          var viewport = page.getViewport({scale:2.25});
+          var canvas = document.createElement('canvas'); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+          var ctx = canvas.getContext('2d', {willReadFrequently:true});
+          return page.render({canvasContext:ctx, viewport:viewport}).promise.then(function(){
+            return worker.recognize(canvas).then(function(result){ out.push(result && result.data ? result.data.text : ''); });
+          }).then(function(){ canvas.width=0; canvas.height=0; return next(); });
+        });
+      }
+      return next();
+    });
+  }
+  function readPdfInvoice(file){
+    setInvoiceStatus('جارٍ فتح ملف PDF وقراءة النص الموجود داخله...');
+    return loadPdfJs().then(function(lib){
+      return readFileBuffer(file).then(function(buffer){ return lib.getDocument({data:new Uint8Array(buffer)}).promise; });
+    }).then(function(pdf){
+      if(!pdf.numPages || pdf.numPages > 12) throw new Error('pdf-page-limit');
+      var pageNo=1, texts=[];
+      function nextTextPage(){
+        if(pageNo > pdf.numPages) return Promise.resolve();
+        return pdf.getPage(pageNo++).then(pdfTextLines).then(function(t){ texts.push(t); return nextTextPage(); });
+      }
+      return nextTextPage().then(function(){
+        var embedded = texts.join('\n');
+        // PDF النصي يُقرأ مباشرةً؛ أما الممسوح ضوئياً فيُحوّل إلى صور ويُقرأ بـ OCR.
+        if(embedded.replace(/\s/g,'').length > 45 && /(الوحدات|units|\/\s*x\s*\$)/i.test(embedded)){
+          return {text:embedded, pages:pdf.numPages, method:'النص المضمّن في PDF'};
+        }
+        setInvoiceStatus('الملف ممسوح ضوئياً؛ جارٍ تحويل الصفحات إلى صور وقراءتها...');
+        return renderPdfOcr(pdf).then(function(t){ return {text:t, pages:pdf.numPages, method:'OCR لصفحات PDF'}; });
+      });
+    });
   }
   function normalizeInvoiceDigits(t){
     return String(t||'').replace(/[٠-٩]/g, function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
@@ -2227,42 +2411,141 @@ svg.leaflet-zoom-animated{will-change:transform}
     });
     return {total:total, totalLine:totalLine, items:items.slice(0,60), invoiceNo:invoiceNo, date:date, lines:lines};
   }
+  function parseSmartechInvoiceText(raw){
+    var text = normalizeInvoiceDigits(raw).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
+    var lines = text.split(/\r?\n/).map(function(x){ return x.replace(/[\t\u00a0 ]+/g,' ').trim(); }).filter(Boolean);
+    if(!/(الوحدات|units)/i.test(text)) return null;
+    var lineItems=[], desc=[], currentLineTotal=null, gross=null, paid=null, discount=null, customer='', invoiceNo='', date='';
+    function firstMoney(line){
+      var vals = line.match(/-?\d[\d,]*(?:\.\d{1,3})?/g) || [];
+      return vals.length ? moneyFromToken(vals[0]) : null;
+    }
+    function addProduct(){
+      var name = desc.join(' ').replace(/[\t ]+/g,' ').trim();
+      name = name.replace(/^[-|: ]+|[-|: ]+$/g,'').slice(0,180);
+      if(name.length >= 2){
+        var unitPrice = pendingUnitPrice;
+        var qty = pendingQty;
+        var calc = (unitPrice !== null && qty > 0) ? Math.round(unitPrice*qty*100)/100 : null;
+        lineItems.push({name:name, qty:qty || 1, unitPrice:unitPrice, lineTotal:currentLineTotal !== null ? currentLineTotal : calc});
+      }
+      desc=[]; currentLineTotal=null; pendingUnitPrice=null; pendingQty=1;
+    }
+    var pendingUnitPrice=null, pendingQty=1;
+    lines.forEach(function(line){
+      var noMatch = line.match(/\b(\d{4}-\d{3}-\d{5})\b/);
+      if(noMatch) invoiceNo=noMatch[1];
+      if(/(?:العميل|customer)/i.test(line)){
+        var c = line.replace(/(?:العميل|customer)/ig,'').replace(/[|:]/g,' ').trim();
+        if(c.length>1) customer=c;
+      }
+      if(/(?:Cash\s*Van|cash|amount\s*paid|المدفوع|المقبوض)/i.test(line)) paid=firstMoney(line);
+      else if(/(?:discount|الخصم)/i.test(line)) discount=firstMoney(line);
+      else if(/(?:الإجمالي|الاجمالي|االجمالي|االإجمالي|grand\s*total|total\s*amount)/i.test(line) && !/(discount|الخصم)/i.test(line)) gross=firstMoney(line);
+      var dateMatches = line.match(/\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}/g);
+      if(dateMatches && dateMatches.length){
+        var cand=dateMatches[dateMatches.length-1], parts=cand.split(/[\/.-]/).map(Number), iso='';
+        if(parts[0]>=2000 && parts[0]<=2100 && parts[1]>=1 && parts[1]<=12 && parts[2]>=1 && parts[2]<=31) iso=parts[0]+'-'+('0'+parts[1]).slice(-2)+'-'+('0'+parts[2]).slice(-2);
+        else if(parts[2]>=2000 && parts[2]<=2100 && parts[1]>=1 && parts[1]<=12 && parts[0]>=1 && parts[0]<=31) iso=parts[2]+'-'+('0'+parts[1]).slice(-2)+'-'+('0'+parts[0]).slice(-2);
+        else {
+          var rev=cand.split('').reverse().join(''), rp=rev.split(/[\/.-]/).map(Number);
+          if(rp[0]>=2000 && rp[0]<=2100 && rp[1]>=1 && rp[1]<=12 && rp[2]>=1 && rp[2]<=31) iso=rp[0]+'-'+('0'+rp[1]).slice(-2)+'-'+('0'+rp[2]).slice(-2);
+        }
+        if(iso) date=iso;
+      }
+      if(/(الوحدات|units|\/\s*x\s*\$)/i.test(line)){
+        var nums=line.match(/\d[\d,]*(?:\.\d{1,3})?/g) || [];
+        if(nums.length>=2){
+          pendingUnitPrice=moneyFromToken(nums[nums.length-2]);
+          pendingQty=Math.max(1, Math.min(100000, Math.round(moneyFromToken(nums[nums.length-1]) || 1)));
+        }
+        addProduct(); return;
+      }
+      if(/(?:Cash\s*Van|cash|discount|الإجمالي|الاجمالي|االجمالي|grand\s*total|total\s*amount|طلب|العميل|customer|الاحتفاظ|مشغل|بواسطة أودو)/i.test(line)) return;
+      if(/^[-_]{5,}$/.test(line)) return;
+      var row = line.match(/^\s*(?:[$]\s*)?(-?\d[\d,]*(?:\.\d{1,3})?)\s*\$\s*(.*?)\s*$/);
+      if(!row){
+        // بعض محركات OCR تُظهر رمز الدولار قبل القيمة أو بعد الوصف.
+        row = line.match(/^\s*\$\s*(-?\d[\d,]*(?:\.\d{1,3})?)\s+(.*?)\s*$/);
+      }
+      if(!row){
+        var currencyAt = line.match(/(-?\d[\d,]*(?:\.\d{1,3})?)\s*\$/);
+        if(currencyAt){ var descriptionAnywhere = line.replace(currencyAt[0], ' ').replace(/[$]/g,' ').replace(/[\t ]+/g,' ').trim();
+          if(descriptionAnywhere) row=[null,currencyAt[1],descriptionAnywhere]; }
+      }
+      if(row && row[2] && /[A-Za-z\u0600-\u06FF]/.test(row[2])){
+        if(desc.length) addProduct();
+        currentLineTotal=moneyFromToken(row[1]);
+        desc.push(row[2].replace(/[$]/g,'').trim());
+      } else if(desc.length && /[A-Za-z\u0600-\u06FF]/.test(line) && !/SmarTech|info@|www\./i.test(line)){
+        desc.push(line);
+      }
+    });
+    var itemTotal=lineItems.reduce(function(sum,x){ return sum+(x.lineTotal||0); },0);
+    if(gross===null && lineItems.length) gross=Math.round(itemTotal*100)/100;
+    if(paid===null && gross!==null) paid=Math.max(0, Math.round((gross-(discount||0))*100)/100);
+    var items=lineItems.map(function(x){ return x.name+' × '+x.qty; });
+    var lineSum=Math.round(itemTotal*100)/100;
+    if(!lineItems.length && gross===null && !invoiceNo && !date) return null;
+    return {total:gross, gross:gross, paid:paid, discount:discount, lineSum:lineSum,
+      totalMatches:(gross!==null && lineItems.length ? Math.abs(lineSum-gross)<=0.02 : null),
+      netMatches:(paid!==null && gross!==null && discount!==null ? Math.abs((gross-discount)-paid)<=0.02 : null),
+      items:items, lineItems:lineItems, invoiceNo:invoiceNo, date:date, customer:customer, lines:lines};
+  }
   function applyParsedInvoice(raw, sourceLabel){
-    var parsed = parseInvoiceText(raw);
+    var parsed = parseSmartechInvoiceText(raw) || parseInvoiceText(raw);
+    pendingInvoiceLines = parsed.lineItems || []; renderInvoiceBreakdown();
     VF['vf-invoiceText'].value = raw;
-    if(parsed.total !== null) VF['vf-invoice'].value = parsed.total.toFixed(2);
+    var netAmount = parsed.paid !== undefined && parsed.paid !== null ? parsed.paid : parsed.total;
+    if(netAmount !== null && netAmount !== undefined) VF['vf-invoice'].value = netAmount.toFixed(2);
+    var grossAmount = parsed.gross !== undefined ? parsed.gross : parsed.total;
+    if(grossAmount !== null && grossAmount !== undefined) VF['vf-invoiceGross'].value = grossAmount.toFixed(2);
+    if(parsed.discount !== undefined && parsed.discount !== null) VF['vf-invoiceDiscount'].value = parsed.discount.toFixed(2);
     if(parsed.items.length) VF['vf-purchases'].value = parsed.items.join('\n');
     if(parsed.invoiceNo) VF['vf-invoiceNo'].value = parsed.invoiceNo;
     if(parsed.date) VF['vf-lastInv'].value = parsed.date;
-    if(parsed.total !== null || parsed.items.length || parsed.invoiceNo || parsed.date) VF['vf-invoiceVerified'].checked = false;
-    setInvoiceStatus(sourceLabel + ': ' + (parsed.total !== null ? 'الإجمالي المقترح ' + fmtUsd(parsed.total) : 'لم يُعثر على إجمالي واضح') + '، ' + parsed.items.length + ' منتج/سطر محتمل' + (parsed.invoiceNo ? '، رقم الفاتورة ' + parsed.invoiceNo : '') + (parsed.date ? '، التاريخ ' + parsed.date : '') + '. راجع كل حقل مع الصورة قبل الاعتماد.');
+    if(parsed.customer) VF['vf-invoiceCustomer'].value = parsed.customer;
+    if(netAmount !== null && netAmount !== undefined || parsed.items.length || parsed.invoiceNo || parsed.date) VF['vf-invoiceVerified'].checked = false;
+    var detail = parsed.lineItems && parsed.lineItems.length ? '، إجمالي الكميات ' + parsed.lineItems.reduce(function(n,x){ return n+x.qty; },0) + ' وحدة' : '';
+    var audit = parsed.totalMatches === true ? ' · مجموع الأصناف مطابق للإجمالي' :
+      parsed.totalMatches === false ? ' · تنبيه: مجموع تفاصيل الأصناف لا يطابق الإجمالي؛ راجع السطور' : '';
+    if(parsed.netMatches === false) audit += ' · تنبيه: الصافي لا يطابق الإجمالي بعد الخصم';
+    setInvoiceStatus(sourceLabel + ': ' + (netAmount !== null && netAmount !== undefined ? 'الصافي المقترح ' + fmtUsd(netAmount) : 'لم يُعثر على صافي واضح') +
+      (grossAmount !== null && grossAmount !== undefined ? ' · إجمالي الأصناف ' + fmtUsd(grossAmount) : '') +
+      (parsed.discount !== null && parsed.discount !== undefined ? ' · الخصم ' + fmtUsd(parsed.discount) : '') +
+      '، ' + parsed.items.length + ' منتج' + detail +
+      (parsed.invoiceNo ? '، رقم الطلب ' + parsed.invoiceNo : '') + (parsed.date ? '، التاريخ ' + parsed.date : '') +
+      (parsed.customer ? '، العميل ' + parsed.customer : '') + audit + '. راجع القيم قبل اعتمادها.');
     return parsed;
   }
   VF['vf-parseInvoiceText'].addEventListener('click', function(){
     var raw = VF['vf-invoiceText'].value.trim();
-    if(!raw){ setInvoiceStatus('لا يوجد نص لإعادة تحليله. اقرأ صورة الفاتورة أولاً أو الصق النص هنا.', true); return; }
+    if(!raw){ setInvoiceStatus('لا يوجد نص لإعادة تحليله. اقرأ ملف PDF أو صورة الفاتورة أولاً أو الصق النص هنا.', true); return; }
     applyParsedInvoice(raw, 'أعيد تحليل النص');
   });
   function invoiceImageForOcr(){
     var selected = VF['vf-invoiceFile'].files && VF['vf-invoiceFile'].files[0];
     if(selected) return Promise.resolve(selected);
-    // عند تعديل زيارة قديمة، أعد قراءة الصورة المحفوظة دون مطالبة المستخدم برفعها من جديد.
     var url = pendingInvoiceImageId && window.__blobUrl(pendingInvoiceImageId);
-    if(!url) return Promise.reject(new Error('no-invoice-image'));
-    return fetch(url).then(function(r){ if(!r.ok) throw new Error('image-load'); return r.blob(); });
+    if(!url) return Promise.reject(new Error('no-invoice-file'));
+    return fetch(url).then(function(r){ if(!r.ok) throw new Error('invoice-file-load'); return r.blob(); });
   }
   VF['vf-readInvoice'].addEventListener('click', function(){
-    if(!navigator.onLine){ setInvoiceStatus('قراءة الفاتورة تحتاج اتصالاً بالإنترنت لتحميل محرك OCR أول مرة.', true); return; }
+    if(!navigator.onLine){ setInvoiceStatus('قراءة الفاتورة تحتاج اتصالاً بالإنترنت لتحميل مكتبات قراءة PDF وOCR عند أول استخدام.', true); return; }
     VF['vf-readInvoice'].disabled = true; VF['vf-readInvoice'].textContent = 'جارٍ القراءة...';
     setInvoiceStatus('يتم تجهيز قارئ الفواتير... قد تستغرق القراءة بعض الوقت في أول استخدام.');
     invoiceImageForOcr().then(function(f){
-      return getOcrWorker().then(function(worker){ return worker.recognize(f); });
+      var isPdf = pendingInvoiceFileType === 'application/pdf' || f.type === 'application/pdf' || /\.pdf$/i.test(f.name || pendingInvoiceFileName || '');
+      if(isPdf) return readPdfInvoice(f);
+      return getOcrWorker().then(function(worker){ return worker.recognize(f); }).then(function(result){ return {text:result && result.data ? result.data.text : '', pages:1, method:'قراءة الصورة'}; });
     }).then(function(result){
-      var raw = result && result.data ? result.data.text : '';
-      applyParsedInvoice(raw, 'اكتملت قراءة الصورة');
+      var raw = result && result.text || '';
+      applyParsedInvoice(raw, 'اكتملت ' + (result.method || 'القراءة') + (result.pages ? ' · ' + result.pages + ' صفحة' : ''));
     }).catch(function(err){
-      var msg = err && err.message === 'no-invoice-image' ? 'ارفع صورة الفاتورة أولاً.' : 'تعذّرت قراءة الصورة. جرّب صورة أوضح وبإضاءة جيدة، أو أدخل المنتجات والمبلغ يدوياً.';
-      setInvoiceStatus(msg + ' (' + (err && err.message || 'OCR') + ')', true);
+      var msg = err && err.message === 'no-invoice-file' ? 'ارفع ملف PDF أو صورة الفاتورة أولاً.' :
+        err && err.message === 'pdf-page-limit' ? 'الملف يتجاوز 12 صفحة. قسّمه إلى ملفات أصغر.' :
+        'تعذّرت قراءة الفاتورة. تأكد أن ملف PDF سليم أو جرّب صورة أوضح.';
+      setInvoiceStatus(msg + ' (' + (err && err.message || 'invoice-reader') + ')', true);
     }).then(function(){ VF['vf-readInvoice'].disabled = false; VF['vf-readInvoice'].textContent = '▤ قراءة الفاتورة'; });
   });
 
@@ -2288,8 +2571,10 @@ svg.leaflet-zoom-animated{will-change:transform}
       store:VF['vf-store'].value.trim().slice(0,200) || p.store,
       owner:VF['vf-owner'].value.trim().slice(0,200), phone:VF['vf-phone'].value.trim().slice(0,60), type:VF['vf-type'].value,
       lastInvoice:cleanDate(VF['vf-lastInv'].value), purchases:products.join('\n').slice(0,3000), items:products,
-      invoice:inv, invoiceNo:invoiceNoValue, invoiceImageId:pendingInvoiceImageId, invoiceVerified:VF['vf-invoiceVerified'].checked,
-      invoiceText:VF['vf-invoiceText'].value.slice(0,7000), address:VF['vf-address'].value.trim().slice(0,300),
+      invoice:inv, invoiceGross:cleanMoney(VF['vf-invoiceGross'].value), invoiceDiscount:cleanMoney(VF['vf-invoiceDiscount'].value),
+      invoiceCustomer:VF['vf-invoiceCustomer'].value.trim().slice(0,200), invoiceLines:cleanInvoiceLines(pendingInvoiceLines),
+      invoiceNo:invoiceNoValue, invoiceImageId:pendingInvoiceImageId, invoiceFileType:pendingInvoiceFileType, invoiceFileName:pendingInvoiceFileName,
+      invoiceVerified:VF['vf-invoiceVerified'].checked, invoiceText:VF['vf-invoiceText'].value.slice(0,7000), address:VF['vf-address'].value.trim().slice(0,300),
       notes:VF['vf-notes'].value.trim().slice(0,2000), visitLat:null, visitLng:null, locationAccuracy:null
     };
     var editing = vEditing;
@@ -2428,8 +2713,8 @@ svg.leaflet-zoom-animated{will-change:transform}
     return '﻿' + [head].concat(rows).map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
   }
   function visitsCsv(){
-    return csvOf(['رقم الزيارة','تاريخ الزيارة','اسم المتجر','صاحب المتجر','الرقم','نوع العميل','تاريخ الفاتورة','رقم الفاتورة','المشتريات','قيمة الفاتورة (USD)','حالة الفاتورة','خط عرض الزيارة','خط طول الزيارة','دقة GPS التقريبية (م)','العنوان','الملاحظات'],
-      visibleVisits().map(function(v){ return [v.no, v.date, v.store, v.owner, v.phone, v.type ? typeLabel(v.type) : '', v.lastInvoice, v.invoiceNo || '', v.purchases, v.invoice === null ? '' : v.invoice, invoiceStatus(v), v.visitLat, v.visitLng, v.locationAccuracy, v.address, v.notes]; }));
+    return csvOf(['رقم الزيارة','تاريخ الزيارة','اسم المتجر','صاحب المتجر','الرقم','نوع العميل','تاريخ الفاتورة','رقم الفاتورة','اسم العميل في الفاتورة','المشتريات والكميات','البراندات والكميات','صافي الفاتورة USD','إجمالي الأصناف قبل الخصم USD','الخصم USD','حالة الفاتورة','خط عرض الزيارة','خط طول الزيارة','دقة GPS التقريبية (م)','العنوان','الملاحظات'],
+      visibleVisits().map(function(v){ return [v.no, v.date, v.store, v.owner, v.phone, v.type ? typeLabel(v.type) : '', v.lastInvoice, v.invoiceNo || '', v.invoiceCustomer || '', v.purchases, visitBrandSummary(v), v.invoice === null ? '' : v.invoice, v.invoiceGross === null || v.invoiceGross === undefined ? '' : v.invoiceGross, v.invoiceDiscount === null || v.invoiceDiscount === undefined ? '' : v.invoiceDiscount, invoiceStatus(v), v.visitLat, v.visitLng, v.locationAccuracy, v.address, v.notes]; }));
   }
   function pinsCsv(){
     return csvOf(['اسم المتجر','صاحب المتجر','الرقم','نوع العميل','تاريخ آخر فاتورة','المشتريات','قيمة الفاتورة (USD)','الملاحظات','خط العرض','خط الطول','المسافة عن المكتب (كم)'],
@@ -2765,7 +3050,7 @@ svg.leaflet-zoom-animated{will-change:transform}
   function monthNow(){ var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2); }
   function reportData(month){
     var vs = state.visits.filter(function(v){ return v.date && v.date.slice(0, 7) === month; });
-    var shops = {}, total = 0, buys = 0, products = {}, pendingReview = 0;
+    var shops = {}, total = 0, grossTotal = 0, discountTotal = 0, buys = 0, products = {}, brands = {}, pendingReview = 0;
     vs.forEach(function(v){
       var s = shops[v.pinId] || (shops[v.pinId] = {pinId:v.pinId, store:v.store || '', visits:0, buys:0, total:0, last:'', items:[], pending:0});
       var p = pinById(v.pinId); if(p && p.store) s.store = p.store;
@@ -2778,20 +3063,34 @@ svg.leaflet-zoom-animated{will-change:transform}
       var hasPurchaseData = verified && items.length > 0;
       if(hasAmount || hasPurchaseData){
         s.buys++; buys++;
-        if(hasAmount){ s.total += v.invoice; total += v.invoice; }
+        if(hasAmount){
+          s.total += v.invoice; total += v.invoice;
+          grossTotal += v.invoiceGross !== null && v.invoiceGross !== undefined ? v.invoiceGross : v.invoice;
+          discountTotal += v.invoiceDiscount !== null && v.invoiceDiscount !== undefined ? v.invoiceDiscount : 0;
+        }
         if(v.date > s.last) s.last = v.date;
         items.forEach(function(item){
           s.items.push(item);
           var info = productInfo(item), key = info.name.toLocaleLowerCase().replace(/\s+/g,' ').trim();
-          if(key){ var pr = products[key] || (products[key] = {name:info.name, count:0, shops:{}}); pr.count += info.qty; pr.shops[v.pinId]=1; }
+          var brandKey = info.brand.toLocaleLowerCase().trim();
+          if(key){
+            var pr = products[key] || (products[key] = {name:info.name, brand:info.brand, count:0, shops:{}});
+            pr.count += info.qty; pr.shops[v.pinId]=1;
+          }
+          if(brandKey){
+            var br = brands[brandKey] || (brands[brandKey] = {name:info.brand, count:0, shops:{}, products:{}});
+            br.count += info.qty; br.shops[v.pinId]=1; if(key) br.products[key]=1;
+          }
         });
       }
     });
     var list = Object.keys(shops).map(function(k){ return shops[k]; });
     var topProducts = Object.keys(products).map(function(k){ var x=products[k]; x.shopCount=Object.keys(x.shops).length; return x; })
-      .sort(function(a,b){ return b.count-a.count || b.shopCount-a.shopCount; }).slice(0,30);
+      .sort(function(a,b){ return b.count-a.count || b.shopCount-a.shopCount; }).slice(0,50);
+    var topBrands = Object.keys(brands).map(function(k){ var x=brands[k]; x.shopCount=Object.keys(x.shops).length; x.productCount=Object.keys(x.products).length; return x; })
+      .sort(function(a,b){ return b.count-a.count || b.shopCount-a.shopCount; });
     return {
-      month:month, visits:vs, shops:list, total:total, buys:buys, products:topProducts, pendingReview:pendingReview,
+      month:month, visits:vs, shops:list, total:total, grossTotal:grossTotal, discountTotal:discountTotal, buys:buys, products:topProducts, brands:topBrands, pendingReview:pendingReview,
       buyers:list.filter(function(s){ return s.buys > 0; }).sort(function(a, b){ return b.total - a.total; }),
       noBuy:list.filter(function(s){ return s.buys === 0 && s.pending === 0; }).sort(function(a, b){ return a.store.localeCompare(b.store, 'ar'); })
     };
@@ -2828,15 +3127,19 @@ svg.leaflet-zoom-animated{will-change:transform}
       repBody.appendChild(h('div', {class:'rep-cards'}, [
         card(String(d.visits.length), 'عدد الزيارات'), card(String(d.shops.length), 'متاجر تمت زيارتها'),
         card(String(d.buyers.length), 'متاجر اشترت (فواتير معتمدة)'), card(String(d.buys), 'عمليات شراء معتمدة'),
-        card(fmtUsd(d.total), 'إجمالي المبيعات المعتمدة'), card(String(d.pendingReview), 'فواتير بانتظار المراجعة'), card(d.buys ? fmtUsd(d.total / d.buys) : '-', 'متوسط الفاتورة'),
+        card(fmtUsd(d.total), 'صافي المبيعات المعتمدة'), card(fmtUsd(d.grossTotal), 'إجمالي الأصناف قبل الخصم'),
+        card(fmtUsd(d.discountTotal), 'إجمالي الخصومات'), card(String(d.pendingReview), 'فواتير بانتظار المراجعة'), card(d.buys ? fmtUsd(d.total / d.buys) : '-', 'متوسط الفاتورة'),
         card(rate(d) + '%', 'نسبة الزيارات ذات المشتريات')
       ]));
       repBody.appendChild(sec('المتاجر التي اشترت — اعتماداً على الفواتير التي تمت مراجعتها', d.buyers.length
         ? [table(['المتجر', 'زيارات', 'عمليات شراء', 'المبلغ المسجّل'], d.buyers.map(function(s){ return [s.store || '-', s.visits, s.buys, fmtUsd(s.total)]; }))]
         : [h('div', {class:'rep-note', text:'لا توجد عمليات شراء أو منتجات مسجّلة في هذا الشهر.'})]));
+      repBody.appendChild(sec('البراندات الأكثر شراءً — البراند هو أول كلمة في اسم المنتج', d.brands.length
+        ? [table(['البراند', 'إجمالي الكمية', 'عدد المنتجات المختلفة', 'عدد المتاجر'], d.brands.map(function(b){ return [b.name, b.count, b.productCount, b.shopCount]; }))]
+        : [h('div', {class:'rep-note', text:'لا توجد براندات مسجلة بعد. سيُستخرج البراند تلقائياً من أول كلمة في اسم كل منتج عند قراءة الفاتورة.'})]));
       repBody.appendChild(sec('المنتجات الأكثر شراءً حسب الفواتير المسجّلة', d.products.length
-        ? [table(['المنتج بعد توحيد الكمية', 'الكمية المسجّلة أو مرات الإدخال', 'عدد المتاجر'], d.products.map(function(p){ return [p.name, p.count, p.shopCount]; }))]
-        : [h('div', {class:'rep-note', text:'لا توجد تفاصيل منتجات بعد. ارفع صورة الفاتورة، راجع المنتجات المستخرجة، ثم احفظ الزيارة.'})]));
+        ? [table(['البراند', 'اسم المنتج الكامل', 'الكمية', 'عدد المتاجر'], d.products.map(function(p){ return [p.brand, p.name, p.count, p.shopCount]; }))]
+        : [h('div', {class:'rep-note', text:'لا توجد تفاصيل منتجات بعد. ارفع فاتورة PDF، راجع المنتجات والبراند المستخرج، ثم احفظ الزيارة.'})]));
       var pendingRows = d.visits.filter(invoicePending).map(function(v){
         return [v.store || '-', v.date || '-', v.invoiceNo || '-', v.invoice === null ? '-' : fmtUsd(v.invoice), cleanItems(v.items, v.purchases).join('، ') || '—'];
       });
@@ -2864,22 +3167,30 @@ svg.leaflet-zoom-animated{will-change:transform}
     var rows = d.visits.slice().sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).map(function(v){
       var p = pinById(v.pinId), verified = !invoicePending(v);
       var buy = verified && ((v.invoice !== null && v.invoice > 0) || cleanItems(v.items, v.purchases).length > 0);
-      return [v.date, p ? p.store : v.store, p ? areaOf(p) : '', buy ? 'نعم' : 'لا', v.invoice === null ? '' : v.invoice, v.purchases,
-        verified ? 'معتمدة' : 'بحاجة للمراجعة', v.invoiceNo || '', v.owner, v.phone];
+      return [v.date, p ? p.store : v.store, p ? areaOf(p) : '', buy ? 'نعم' : 'لا', v.invoice === null ? '' : v.invoice,
+        v.invoiceGross === null || v.invoiceGross === undefined ? '' : v.invoiceGross, v.invoiceDiscount === null || v.invoiceDiscount === undefined ? '' : v.invoiceDiscount,
+        v.purchases, visitBrandSummary(v), verified ? 'معتمدة' : 'بحاجة للمراجعة', v.invoiceNo || '', v.invoiceCustomer || '', v.owner, v.phone];
     });
-    return csvOf(['تاريخ الزيارة','المتجر','المنطقة','تم الشراء المعتمد','قيمة الفاتورة (USD)','المنتجات','حالة الفاتورة','رقم الفاتورة','صاحب المتجر','الرقم'], rows);
+    return csvOf(['تاريخ الزيارة','المتجر','المنطقة','تم الشراء المعتمد','صافي الفاتورة USD','إجمالي قبل الخصم USD','الخصم USD','المنتجات والكميات','البراندات والكميات','حالة الفاتورة','رقم الفاتورة','العميل في الفاتورة','صاحب المتجر','الرقم'], rows);
   }
   function reportPages(){
     var d = reportData(repMonth.value), ar = areaStats(d), m = d.month, pages = [];
     pages = pages.concat(tablePages('تقرير الزيارات الشهري - ' + m, [{h:'البند',w:.6},{h:'القيمة',w:.4}], [
       ['عدد الزيارات', String(d.visits.length)], ['عدد المتاجر التي تمت زيارتها', String(d.shops.length)],
       ['عدد المتاجر التي اشترت', String(d.buyers.length)], ['عدد عمليات الشراء المعتمدة', String(d.buys)], ['فواتير بانتظار المراجعة', String(d.pendingReview)],
-      ['إجمالي المبيعات المعتمدة', fmtUsd(d.total)], ['متوسط الفاتورة', d.buys ? fmtUsd(d.total / d.buys) : '-'],
+      ['إجمالي الأصناف قبل الخصم', fmtUsd(d.grossTotal)], ['إجمالي الخصومات', fmtUsd(d.discountTotal)],
+      ['صافي المبيعات بعد الخصم', fmtUsd(d.total)], ['متوسط الفاتورة الصافي', d.buys ? fmtUsd(d.total / d.buys) : '-'],
       ['نسبة الزيارات المثمرة', rate(d) + '%']
     ]));
     pages = pages.concat(tablePages('المتاجر التي اشترت - ' + m,
       [{h:'#',w:.06},{h:'اسم المتجر',w:.26},{h:'عدد الزيارات',w:.12},{h:'عمليات الشراء',w:.12},{h:'إجمالي المبلغ',w:.16},{h:'آخر شراء',w:.12},{h:'المشتريات',w:.16}],
       d.buyers.map(function(s, i){ return [String(i + 1), s.store, String(s.visits), String(s.buys), fmtUsd(s.total), s.last, s.items.join(' | ')]; })));
+    if(d.brands.length) pages = pages.concat(tablePages('البراندات الأكثر شراءً - ' + m,
+      [{h:'#',w:.08},{h:'البراند (أول كلمة)',w:.34},{h:'إجمالي الكمية',w:.20},{h:'عدد المنتجات',w:.18},{h:'عدد المتاجر',w:.20}],
+      d.brands.map(function(b, i){ return [String(i + 1), b.name, String(b.count), String(b.productCount), String(b.shopCount)]; })));
+    if(d.products.length) pages = pages.concat(tablePages('تفاصيل المنتجات والبراندات - ' + m,
+      [{h:'#',w:.06},{h:'البراند',w:.18},{h:'اسم المنتج الكامل',w:.46},{h:'الكمية',w:.14},{h:'عدد المتاجر',w:.16}],
+      d.products.map(function(p, i){ return [String(i + 1), p.brand, p.name, String(p.count), String(p.shopCount)]; })));
     var pendingRows = d.visits.filter(invoicePending).map(function(v){
       return [v.store || '-', v.date || '-', v.invoiceNo || '-', v.invoice === null ? '-' : fmtUsd(v.invoice), cleanItems(v.items, v.purchases).join(' | ') || '—'];
     });
