@@ -301,6 +301,10 @@ svg.leaflet-zoom-animated{will-change:transform}
   #srchRes div{padding:9px 11px;border-bottom:1px solid #eef0f4;font-size:13px;cursor:pointer}
   #srchRes div:last-child{border-bottom:0}
   #srchRes div.msg{cursor:default;color:#667085}
+  #srchRes .sr-h{cursor:default;font-weight:700;font-size:12px;color:#087f8c;background:#f3f8fa;padding:6px 11px}
+  #srchRes .shopres{display:flex;flex-direction:column;gap:2px}
+  #srchRes .shopres b{font-size:14px}
+  #srchRes .shopres .sub{font-size:12px;color:#667085}
   @media print{#srchBox{display:none!important}}
 
   /* ===== خريطة بملء الشاشة + لوحة إعدادات منزلقة ===== */
@@ -3971,24 +3975,112 @@ svg.leaflet-zoom-animated{will-change:transform}
     foundMk.openPopup();
   }
   function srchMsg(t){ srchRes.replaceChildren(h('div', {class:'msg', text:t})); srchRes.hidden = false; }
-  function doSearch(){
-    var q = srchIn.value.trim(); if(!q) return;
-    var m = q.match(/^(-?\d+(?:\.\d+)?)\s*[,\u060c\s]\s*(-?\d+(?:\.\d+)?)$/);
-    if(m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180){ srchRes.hidden = true; showFound(+m[1], +m[2], q); return; }
-    srchMsg('جارٍ البحث...');
-    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ar&viewbox=34.8,35.0,37.8,32.0&q=' + encodeURIComponent(q))
-      .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
-      .then(function(list){
-        if(!list.length){ srchMsg('لا توجد نتائج.'); return; }
-        srchRes.replaceChildren();
-        list.forEach(function(r){
+  /* ---------- بحث المتاجر المسجّلة من خانة البحث ---------- */
+  function normSearch(t){
+    return String(t == null ? '' : t).toLowerCase()
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+      .replace(/[٠-٩]/g, function(d){ return String(d.charCodeAt(0) - 1632); })
+      .replace(/[۰-۹]/g, function(d){ return String(d.charCodeAt(0) - 1776); })
+      .replace(/\s+/g, ' ').trim();
+  }
+  function shopHaystack(p){
+    var parts = [p.owner, p.phone, String(p.phone || '').replace(/\D/g, ''), p.notes, p.purchases, typeLabel(p.type)];
+    state.visits.forEach(function(v){
+      if(v.pinId !== p.id) return;
+      parts.push(v.purchases, v.notes, v.address, v.invoiceNo);
+      (Array.isArray(v.items) ? v.items : []).forEach(function(x){ parts.push(typeof x === 'string' ? x : (x && x.name)); });
+      (Array.isArray(v.invoiceLines) ? v.invoiceLines : []).forEach(function(l){ if(l) parts.push(l.name); });
+    });
+    return normSearch(parts.filter(Boolean).join(' '));
+  }
+  function searchRef(){
+    return lastKnownPosition ? {lat:lastKnownPosition.latitude, lng:lastKnownPosition.longitude} : {lat:OFFICE[0], lng:OFFICE[1]};
+  }
+  function searchShops(q){
+    var nq = normSearch(q); if(!nq) return [];
+    var toks = nq.split(' '), ref = searchRef(), out = [];
+    state.pins.forEach(function(p){
+      if(p._new) return;
+      var name = normSearch(p.store), hay = name + ' ' + shopHaystack(p);
+      var ok = toks.every(function(t){ return hay.indexOf(t) !== -1; });
+      if(!ok) return;
+      var score = 10;
+      if(name === nq) score = 100;
+      else if(name.indexOf(nq) === 0) score = 80;
+      else if(name.indexOf(nq) !== -1) score = 60;
+      else if(toks.every(function(t){ return name.indexOf(t) !== -1; })) score = 50;
+      else if(normSearch(p.owner).indexOf(nq) !== -1) score = 30;
+      out.push({p:p, score:score, d:hav(ref, p)});
+    });
+    out.sort(function(a, b){ return (b.score - a.score) || (a.d - b.d); });
+    return out.slice(0, 8).map(function(x){ return x.p; });
+  }
+  var hiliteMk = null, hiliteT = null;
+  function focusShop(p){
+    srchRes.hidden = true; srchIn.value = p.store || srchIn.value; srchIn.blur();
+    if(document.body.classList.contains('panel-open')) setPanel(false);
+    var mk = pinMarkers[p.id];
+    map.setView([p.lat, p.lng], Math.max(map.getZoom(), 17));
+    if(mk) setTimeout(function(){ mk.openPopup(); }, 250);
+    if(hiliteMk) map.removeLayer(hiliteMk);
+    clearTimeout(hiliteT);
+    hiliteMk = L.circleMarker([p.lat, p.lng], {radius:24, color:'#087f8c', weight:3, fillColor:'#087f8c', fillOpacity:.15, interactive:false}).addTo(map);
+    hiliteT = setTimeout(function(){ if(hiliteMk){ map.removeLayer(hiliteMk); hiliteMk = null; } }, 4000);
+  }
+  function shopRow(p){
+    var ref = searchRef(), d = Math.round(hav(ref, p) * 10) / 10;
+    var meta = [p.owner, p.phone].filter(Boolean).join(' · ');
+    return h('div', {class:'shopres', onclick:function(){ focusShop(p); }}, [
+      h('b', {text:p.store || '(بدون اسم)'}),
+      h('span', {class:'sub', text:(meta ? meta + ' · ' : '') + d + ' كم ' + (lastKnownPosition ? 'منك' : 'من المكتب')})
+    ]);
+  }
+  function renderResults(shops, places){
+    srchRes.replaceChildren();
+    if(shops.length){
+      srchRes.appendChild(h('div', {class:'sr-h', text:'المتاجر المسجّلة (' + shops.length + ')'}));
+      shops.forEach(function(p){ srchRes.appendChild(shopRow(p)); });
+    }
+    if(places === 'loading') srchRes.appendChild(h('div', {class:'msg', text:'جارٍ البحث عن أماكن أخرى...'}));
+    else if(places === 'error') srchRes.appendChild(h('div', {class:'msg', text:'تعذّر البحث عن الأماكن (تحقق من اتصال الإنترنت).'}));
+    else if(places){
+      if(places.length){
+        srchRes.appendChild(h('div', {class:'sr-h', text:'أماكن وعناوين'}));
+        places.forEach(function(r){
           srchRes.appendChild(h('div', {text:r.display_name, onclick:function(){ srchRes.hidden = true; showFound(+r.lat, +r.lon, r.display_name); }}));
         });
-      })
-      .catch(function(){ srchMsg('تعذّر البحث. تحقق من اتصال الإنترنت.'); });
+      } else if(!shops.length) srchRes.appendChild(h('div', {class:'msg', text:'لا توجد نتائج.'}));
+    }
+    srchRes.hidden = false;
   }
+  var COORD_RE = /^(-?\d+(?:\.\d+)?)\s*[,\u060c\s]\s*(-?\d+(?:\.\d+)?)$/;
+  function doSearch(){
+    clearTimeout(srchT);
+    var q = srchIn.value.trim(); if(!q) return;
+    var m = q.match(COORD_RE);
+    if(m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180){ srchRes.hidden = true; showFound(+m[1], +m[2], q); return; }
+    var shops = searchShops(q);
+    if(shops.length === 1){ focusShop(shops[0]); return; }
+    renderResults(shops, 'loading');
+    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ar&viewbox=34.8,35.0,37.8,32.0&q=' + encodeURIComponent(q))
+      .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+      .then(function(list){ if(srchIn.value.trim() === q) renderResults(shops, list); })
+      .catch(function(){ if(srchIn.value.trim() === q) renderResults(shops, 'error'); });
+  }
+  function liveShopSuggest(){
+    var q = srchIn.value.trim();
+    if(!q || COORD_RE.test(q)){ srchRes.hidden = true; return; }
+    var shops = searchShops(q);
+    if(!shops.length){ srchRes.hidden = true; return; }
+    renderResults(shops, null);
+  }
+  var srchT = null;
   $('srchGo').addEventListener('click', doSearch);
   srchIn.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doSearch(); } else if(e.key === 'Escape'){ srchRes.hidden = true; } });
+  srchIn.addEventListener('input', function(){ clearTimeout(srchT); srchT = setTimeout(liveShopSuggest, 120); });
+  srchIn.addEventListener('focus', liveShopSuggest);
+  document.addEventListener('click', function(e){ if(!$('srchBox').contains(e.target)) srchRes.hidden = true; });
   var lastKnownPosition = null, lastKnownPositionAt = 0;
   function updateMyLocation(c, zoomTo){
     if(!c || !isFinite(c.latitude) || !isFinite(c.longitude)) return;
