@@ -781,7 +781,7 @@ svg.leaflet-zoom-animated{will-change:transform}
         <table id="vTable">
           <thead><tr>
             <th>رقم الزيارة</th><th>تاريخ الزيارة</th><th>اسم المتجر</th><th>صاحب المتجر</th><th>الرقم</th><th>نوع العميل</th>
-            <th>تاريخ الفاتورة</th><th>رقم الفاتورة</th><th>المنتجات</th><th>قيمة الفاتورة (USD)</th><th>حالة الفاتورة</th><th>موقع الزيارة</th><th>دقة GPS</th><th>العنوان</th><th>الملاحظات</th><th class="vact"></th>
+            <th>تاريخ الفاتورة</th><th>رقم الفاتورة</th><th>المنتجات</th><th>قيمة الفاتورة (USD)</th><th>حالة الفاتورة</th><th>العنوان</th><th>الملاحظات</th><th class="vact"></th>
           </tr></thead>
           <tbody id="vBody"></tbody>
         </table>
@@ -1996,6 +1996,35 @@ svg.leaflet-zoom-animated{will-change:transform}
   }
   function openVisits(pinId){ enterVisits(pinId); }
 
+  /* تسجيل زيارة بكبسة واحدة */
+  var toastEl = null, toastT = null;
+  function undoToast(text, undo){
+    if(toastEl) toastEl.remove();
+    clearTimeout(toastT);
+    toastEl = h('div', {style:'position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:100000;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;background:#17303a;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.3)'}, [
+      h('span', {text:text}),
+      h('button', {class:'btn small', text:'تراجع', onclick:function(){ toastEl.remove(); undo(); }})
+    ]);
+    document.body.appendChild(toastEl);
+    toastT = setTimeout(function(){ toastEl.remove(); }, 6000);
+  }
+  function quickVisit(pinId){
+    var p = pinById(pinId);
+    if(!p || !canWrite) return;
+    function add(){
+      var rec = cleanVisit({pinId:p.id, no:nextVisitNo(p.id), date:todayStr(), store:p.store, owner:p.owner, phone:p.phone, type:p.type, address:lastAddress(p.id)}, newId());
+      state.visits.push(rec);
+      function refresh(){ save(); renderPins(); refreshOpenPinPopup(); if(document.body.classList.contains('vis-mode')) renderVisits(); }
+      refresh();
+      undoToast('✓ سُجّلت زيارة ' + (p.store || ''), function(){
+        state.visits = state.visits.filter(function(v){ return v.id !== rec.id; });
+        refresh();
+      });
+    }
+    var today = visitsOf(p.id).some(function(v){ return v.date === todayStr(); });
+    if(today) ask('توجد زيارة مسجّلة اليوم لهذا المتجر. تسجيل زيارة ثانية؟', add); else add();
+  }
+
   function pinView(p, mk){
     var photoUrl = p.shopImageId ? window.__blobUrl(p.shopImageId) : '';
     var thumb = photoUrl ? h('img', {class:'shop-thumb', src:photoUrl, alt:'صورة متجر ' + (p.store || ''), title:'اضغط للتكبير',
@@ -2029,7 +2058,7 @@ svg.leaflet-zoom-animated{will-change:transform}
       ]),
       rows.length ? h('div', {class:'kvs'}, rows) : null,
       h('div', {class:'acts'}, [
-        canWrite ? h('button', {class:'btn small primary', text:'＋ زيارة', onclick:function(){ mk.closePopup(); openVisits(p.id); }}) : null,
+        canWrite ? h('button', {class:'btn small primary', text:'✓ سجّل زيارة', onclick:function(){ quickVisit(p.id); }}) : null,
         h('button', {class:'btn small', text:'السجل (' + n + ')', onclick:function(){ mk.closePopup(); openVisits(p.id); }}),
         h('button', {class:'btn small', text:'🧭', title:'ملاحة', onclick:function(){ navTo(p.lat, p.lng); }}),
         h('button', {class:'btn small', text:'المسار', title:'المسار من المكتب', onclick:function(){ routeFromOffice(p); }}),
@@ -2105,7 +2134,7 @@ svg.leaflet-zoom-animated{will-change:transform}
 
   function drawPin(p){
     var mk = L.marker([p.lat, p.lng], {icon:pinIcon, draggable:false, title:p.store || ''});
-    mk.bindPopup(pinView(p, mk), {minWidth:230, maxWidth:270, maxHeight:340, closeOnClick:false});
+    mk.bindPopup(h('div'), {minWidth:230, maxWidth:270, maxHeight:340, closeOnClick:false});
     mk.on('popupopen', function(){
       var cur = mk.getPopup().getContent();
       if(!p._new && !(cur && cur.dataset && cur.dataset.form)) mk.setPopupContent(pinView(p, mk));
@@ -2148,7 +2177,8 @@ svg.leaflet-zoom-animated{will-change:transform}
 
   var pinListEl = $('pinList');
   var pinSearch = $('pinSearch');
-  pinSearch.addEventListener('input', renderPins);
+  var searchT = null;
+  pinSearch.addEventListener('input', function(){ clearTimeout(searchT); searchT = setTimeout(renderPins, 150); });
   function renderPins(){
     var q = pinSearch.value.trim().toLowerCase();
     pinListEl.replaceChildren();
@@ -2168,6 +2198,7 @@ svg.leaflet-zoom-animated{will-change:transform}
           h('b', {text:p.store || '(بدون اسم)'}),
           h('span', {text:(p.owner ? p.owner + ' · ' : '') + (Math.round(distKm(p)*10)/10) + ' كم'})
         ]),
+        canWrite ? h('button', {class:'btn small primary', text:'✓ زيارة', onclick:function(e){ e.stopPropagation(); quickVisit(p.id); }}) : null,
         h('button', {class:'btn small', text:'🧭', title:'ملاحة إلى هذا المتجر', onclick:function(e){ e.stopPropagation(); navTo(p.lat, p.lng); }}),
         h('button', {class:'btn small danger', text:'حذف', onclick:function(e){ e.stopPropagation(); removePin(p.id); }})
       ]);
@@ -2306,7 +2337,7 @@ svg.leaflet-zoom-animated{will-change:transform}
         td(String(v.no), 'ltr'), td(v.date || '-', 'ltr'),
         td(v.store || '-'), td(v.owner || '-'), td(v.phone || '-', 'ltr'),
         td(typeLabel(v.type)), td(v.lastInvoice || '-', 'ltr'),
-        td(v.invoiceNo || '-', 'ltr'), td(v.purchases || '-', 'wrap'), td(fmtUsd(v.invoice), 'ltr'), td(invoiceStatus(v)), td(v.visitLat !== null && v.visitLat !== undefined ? v.visitLat.toFixed(5)+', '+v.visitLng.toFixed(5) : '-', 'ltr'), td(v.locationAccuracy !== null && v.locationAccuracy !== undefined ? '±' + Math.round(v.locationAccuracy) + ' م' : '-'), td(v.address || '-', 'wrap'), td(v.notes || '-', 'wrap'),
+        td(v.invoiceNo || '-', 'ltr'), td(v.purchases || '-', 'wrap'), td(fmtUsd(v.invoice), 'ltr'), td(invoiceStatus(v)), td(v.address || '-', 'wrap'), td(v.notes || '-', 'wrap'),
         h('td', {class:'act vact'}, [
           h('button', {class:'btn small', text:'تعديل', onclick:function(){ startEdit(v.id); }}),
           ' ',
@@ -2838,8 +2869,7 @@ svg.leaflet-zoom-animated{will-change:transform}
     var editing = vEditing;
     if(editing){ var oldVisit = findLocal('visits', editing); if(oldVisit){ rec.visitLat=oldVisit.visitLat; rec.visitLng=oldVisit.visitLng; rec.locationAccuracy=oldVisit.locationAccuracy; } }
     visitSaving = true; VF.vSave.disabled = true; VF.vSave.textContent = 'جارٍ تسجيل الزيارة...';
-    function commitVisit(coords){
-      if(coords){ rec.visitLat=coords.latitude; rec.visitLng=coords.longitude; rec.locationAccuracy=isFinite(coords.accuracy)?coords.accuracy:null; }
+    function commitVisit(){
       if(editing){
         var v = findLocal('visits', editing);
         if(v) Object.keys(rec).forEach(function(k){ v[k]=rec[k]; });
@@ -2851,25 +2881,8 @@ svg.leaflet-zoom-animated{will-change:transform}
       vFlash(editing ? 'تم حفظ التعديل' : 'تم تسجيل الزيارة بنجاح');
       visitSaving=false; VF.vSave.disabled=false; VF.vSave.textContent='إضافة إلى الجدول';
     }
-    // لا نؤخر تسجيل الزيارة انتظاراً لـ GPS؛ نستخدم آخر موقع حديث، ثم نحدّث الإحداثيات عند ورود موقع أدق بالخلفية.
-    var cached = (!editing && lastKnownPosition && (Date.now() - lastKnownPositionAt) < 60 * 1000 &&
-      Number(lastKnownPosition.accuracy || 999999) <= 250) ? lastKnownPosition : null;
-    var savedId = editing || newId();
-    rec.id = savedId;
-    commitVisit(cached);
-    if(!editing && navigator.geolocation){
-      navigator.geolocation.getCurrentPosition(function(pos){
-        var c = pos.coords;
-        updateMyLocation(c, false);
-        var saved = findLocal('visits', savedId);
-        if(saved){
-          saved.visitLat = c.latitude; saved.visitLng = c.longitude;
-          saved.locationAccuracy = isFinite(c.accuracy) ? c.accuracy : null;
-          save();
-          if(document.body.classList.contains('vis-mode')) renderVisits();
-        }
-      }, function(){}, {enableHighAccuracy:true, timeout:8000, maximumAge:0});
-    }
+    rec.id = editing || newId();
+    commitVisit();
   });
   VF.vCancel.addEventListener('click', resetForm);
   VF.vPin.addEventListener('change', function(){ selectPin(VF.vPin.value || ''); });
@@ -2971,8 +2984,8 @@ svg.leaflet-zoom-animated{will-change:transform}
     return '﻿' + [head].concat(rows).map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
   }
   function visitsCsv(){
-    return csvOf(['رقم الزيارة','تاريخ الزيارة','اسم المتجر','صاحب المتجر','الرقم','نوع العميل','تاريخ الفاتورة','رقم الفاتورة','اسم العميل في الفاتورة','المشتريات والكميات','البراندات والكميات','صافي الفاتورة USD','إجمالي الأصناف قبل الخصم USD','الخصم USD','حالة الفاتورة','خط عرض الزيارة','خط طول الزيارة','دقة GPS التقريبية (م)','العنوان','الملاحظات'],
-      visibleVisits().map(function(v){ return [v.no, v.date, v.store, v.owner, v.phone, v.type ? typeLabel(v.type) : '', v.lastInvoice, v.invoiceNo || '', v.invoiceCustomer || '', v.purchases, visitBrandSummary(v), v.invoice === null ? '' : v.invoice, v.invoiceGross === null || v.invoiceGross === undefined ? '' : v.invoiceGross, v.invoiceDiscount === null || v.invoiceDiscount === undefined ? '' : v.invoiceDiscount, invoiceStatus(v), v.visitLat, v.visitLng, v.locationAccuracy, v.address, v.notes]; }));
+    return csvOf(['رقم الزيارة','تاريخ الزيارة','اسم المتجر','صاحب المتجر','الرقم','نوع العميل','تاريخ الفاتورة','رقم الفاتورة','اسم العميل في الفاتورة','المشتريات والكميات','البراندات والكميات','صافي الفاتورة USD','إجمالي الأصناف قبل الخصم USD','الخصم USD','حالة الفاتورة','العنوان','الملاحظات'],
+      visibleVisits().map(function(v){ return [v.no, v.date, v.store, v.owner, v.phone, v.type ? typeLabel(v.type) : '', v.lastInvoice, v.invoiceNo || '', v.invoiceCustomer || '', v.purchases, visitBrandSummary(v), v.invoice === null ? '' : v.invoice, v.invoiceGross === null || v.invoiceGross === undefined ? '' : v.invoiceGross, v.invoiceDiscount === null || v.invoiceDiscount === undefined ? '' : v.invoiceDiscount, invoiceStatus(v), v.address, v.notes]; }));
   }
   function pinsCsv(){
     return csvOf(['اسم المتجر','صاحب المتجر','الرقم','نوع العميل','تاريخ آخر فاتورة','المشتريات','قيمة الفاتورة (USD)','الملاحظات','خط العرض','خط الطول','المسافة عن المكتب (كم)'],
